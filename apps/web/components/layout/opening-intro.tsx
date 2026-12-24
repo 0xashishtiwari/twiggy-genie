@@ -22,7 +22,10 @@ export function OpeningIntro({ tone = "app" }: { tone?: "app" | "ivory" }) {
     }
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const timer = setTimeout(() => setVisible(false), 1050);
+    const timer = setTimeout(() => {
+      setVisible(false);
+      document.body.style.overflow = previousOverflow;
+    }, 1050);
     return () => {
       clearTimeout(timer);
       document.body.style.overflow = previousOverflow;
