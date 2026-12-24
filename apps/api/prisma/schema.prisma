@@ -208,10 +208,13 @@ model Order {
   deliveryLatitude    Float?
   deliveryLongitude   Float?
   estimatedDeliveryAt DateTime?
+  cancelledAt         DateTime?
+  cancellationReason  String?
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
-  items OrderItem[]
+  items   OrderItem[]
+  history OrderStatusHistory[]
 
   @@index([userId, createdAt])
   @@index([restaurantId])
@@ -233,6 +236,20 @@ model OrderItem {
 
   @@index([orderId])
   @@index([dishId])
+}
+
+/// Append-only lifecycle audit trail. Every status transition,
+/// including the initial PLACED entry created by checkout, writes a
+/// row in the same transaction as the status change itself.
+model OrderStatusHistory {
+  id             String       @id @default(uuid()) @db.Uuid
+  orderId        String       @db.Uuid
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  previousStatus OrderStatus?
+  newStatus      OrderStatus
+  createdAt      DateTime     @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 /// One-time confirmation record for the preview-order to place-order

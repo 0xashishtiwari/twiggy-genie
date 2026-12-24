@@ -229,6 +229,44 @@ the cart snapshot and total are unchanged since preview. Orders above
 confirmation is consumed, and the cart becomes `CHECKED_OUT`.
 Replays return `409`; changed carts return `409` and need a new preview.
 
+## Orders
+
+All order endpoints require authentication and only ever return the
+caller's own orders (other users' orders answer `404`).
+
+### GET /api/orders
+
+Cursor pagination, newest first. Parameters: `limit` (1-50, default 20),
+`cursor` (last order id from the previous page), `status`
+(PLACED | ACCEPTED | PREPARING | OUT_FOR_DELIVERY | DELIVERED | CANCELLED).
+Returns `{ items, nextCursor, hasMore }`; each item includes a restaurant
+summary and item summaries.
+
+### GET /api/orders/:orderId
+
+Complete order: restaurant details, item snapshots, subtotal, delivery
+fee, total, delivery address/coordinates, estimated delivery time,
+cancellation fields.
+
+### GET /api/orders/:orderId/track
+
+Returns current status, estimated delivery time, and the full status
+history (`previousStatus` is `null` for the initial PLACED entry).
+
+### POST /api/orders/:orderId/cancel
+
+Optional body `{ "reason": "..." }`. Only PLACED and ACCEPTED orders can
+be cancelled (`409` afterwards). Cancelling an already-cancelled order
+is idempotent and returns it unchanged.
+
+### Lifecycle simulator
+
+Orders advance PLACED → ACCEPTED (20s) → PREPARING (40s) →
+OUT_FOR_DELIVERY (60s) → DELIVERED (90s) via a background tick every
+5 seconds. Every transition is guarded and written to
+`OrderStatusHistory` in the same transaction; cancelled and delivered
+orders never advance.
+
 ## Errors
 
 | Status | Meaning |

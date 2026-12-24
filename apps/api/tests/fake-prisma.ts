@@ -111,6 +111,7 @@ export function createFakePrisma() {
   const orders: any[] = [];
   const orderItems: any[] = [];
   const orderConfirmations: any[] = [];
+  const orderStatusHistories: any[] = [];
 
   const withProfile = (user: any, include?: { profile?: boolean }) => {
     if (!user) return null;
@@ -329,10 +330,80 @@ export function createFakePrisma() {
           updatedAt: new Date(),
           userId: data.user?.connect?.id ?? data.userId,
           restaurantId: data.restaurant?.connect?.id ?? data.restaurantId,
+          cancelledAt: null,
+          cancellationReason: null,
           ...data,
         };
         orders.push(row);
         return { ...row };
+      },
+      findMany: async (args: any) => {
+        const filtered = orders.filter((o) => matchesWhere(o, args?.where));
+        const sorted = sortRows(filtered, args?.orderBy);
+        let start = 0;
+        if (args?.cursor?.id) {
+          const idx = sorted.findIndex((o) => o.id === args.cursor.id);
+          start = idx >= 0 ? idx + (args.skip ?? 0) : 0;
+        } else {
+          start = args?.skip ?? 0;
+        }
+        const page = sorted.slice(start, start + (args?.take ?? sorted.length));
+        return page.map((o: any) => {
+          const copy = { ...o };
+          if (args?.include?.restaurant) {
+            copy.restaurant =
+              restaurants.find((r) => r.id === o.restaurantId) ?? null;
+          }
+          if (args?.include?.items) {
+            copy.items = orderItems
+              .filter((i) => i.orderId === o.id)
+              .map((i) => ({ ...i }));
+          }
+          return copy;
+        });
+      },
+      findFirst: async ({ where, include }: any) => {
+        const found = orders.find((o) => matchesWhere(o, where));
+        if (!found) return null;
+        const copy = { ...found };
+        if (include?.restaurant) {
+          copy.restaurant =
+            restaurants.find((r) => r.id === found.restaurantId) ?? null;
+        }
+        if (include?.items) {
+          copy.items = orderItems
+            .filter((i) => i.orderId === found.id)
+            .map((i) => ({ ...i }));
+        }
+        return copy;
+      },
+      updateMany: async ({ where, data }: any) => {
+        let count = 0;
+        for (const row of orders) {
+          if (matchesWhere(row, where)) {
+            Object.assign(row, data);
+            row.updatedAt = new Date();
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    },
+    orderStatusHistory: {
+      create: async ({ data }: any) => {
+        const row = {
+          id: randomUUID(),
+          createdAt: new Date(),
+          ...data,
+        };
+        orderStatusHistories.push(row);
+        return { ...row };
+      },
+      findMany: async (args: any) => {
+        const filtered = orderStatusHistories.filter((h) =>
+          matchesWhere(h, args?.where),
+        );
+        return sortRows(filtered, args?.orderBy);
       },
     },
     orderItem: {
@@ -388,6 +459,7 @@ export function createFakePrisma() {
       orders.length = 0;
       orderItems.length = 0;
       orderConfirmations.length = 0;
+      orderStatusHistories.length = 0;
     },
     __users: users,
     __profiles: profiles,
@@ -397,6 +469,7 @@ export function createFakePrisma() {
     __orders: orders,
     __orderItems: orderItems,
     __orderConfirmations: orderConfirmations,
+    __orderStatusHistories: orderStatusHistories,
   };
 
   return client;

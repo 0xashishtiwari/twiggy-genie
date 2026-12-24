@@ -6,6 +6,7 @@ import { hashToken } from "../../utils/token-hash";
 import * as cartRepository from "../cart/cart.repository";
 import { assertDishAllowedForProfile } from "../cart/cart.service";
 import * as menuRepository from "../menu/menu.repository";
+import * as orderRepository from "../orders/order.repository";
 import * as restaurantRepository from "../restaurants/restaurant.repository";
 import { toRestaurantResponse } from "../restaurants/restaurant.service";
 import * as checkoutRepository from "./checkout.repository";
@@ -357,6 +358,9 @@ export async function confirmOrder(
         totalPrice: line.currentUnitPrice.mul(line.quantity),
       })),
     );
+
+    // Initial lifecycle entry, written atomically with the order.
+    await orderRepository.createStatusHistory(tx, created.id, null, "PLACED");
 
     await checkoutRepository.markCartCheckedOut(tx, cart.id);
 
