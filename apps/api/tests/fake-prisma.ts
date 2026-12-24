@@ -26,6 +26,8 @@ function matchesValue(rowVal: unknown, cond: unknown): boolean {
         ? hay.toLowerCase().includes(needle.toLowerCase())
         : hay.includes(needle);
     }
+    if ("in" in c)
+      return (c["in"] as unknown[]).some((v) => String(v) === String(rowVal));
     if ("gte" in c) return Number(rowVal) >= Number(c["gte"]);
     if ("lte" in c) return Number(rowVal) <= Number(c["lte"]);
     if ("hasNot" in c)
@@ -104,6 +106,8 @@ export function createFakePrisma() {
   const sessions: any[] = [];
   const restaurants: any[] = [];
   const dishes: any[] = [];
+  const carts: any[] = [];
+  const cartItems: any[] = [];
 
   const withProfile = (user: any, include?: { profile?: boolean }) => {
     if (!user) return null;
@@ -203,6 +207,111 @@ export function createFakePrisma() {
     },
     restaurant: catalogueModel(restaurants),
     dish: catalogueModel(dishes),
+    cart: {
+      create: async ({ data }: any) => {
+        const row = {
+          id: randomUUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          status: "ACTIVE",
+          ...data,
+        };
+        carts.push(row);
+        return { ...row };
+      },
+      findFirst: async ({ where, include, orderBy }: any) => {
+        const filtered = carts.filter((c) => matchesWhere(c, where));
+        const sorted = sortRows(filtered, orderBy);
+        const found = sorted[0];
+        if (!found) return null;
+        const copy = { ...found };
+        if (include?.items) {
+          copy.items = cartItems
+            .filter((i) => i.cartId === found.id)
+            .map((i) => ({ ...i }));
+        }
+        return copy;
+      },
+      findUnique: async ({ where }: any) => {
+        const found = carts.find((c) => c.id === where.id);
+        return found ? { ...found } : null;
+      },
+    },
+    cartItem: {
+      findUnique: async ({ where, include }: any) => {
+        let found: any;
+        if (where.id) {
+          found = cartItems.find((i) => i.id === where.id);
+        } else if (where.cartId_dishId) {
+          found = cartItems.find(
+            (i) =>
+              i.cartId === where.cartId_dishId.cartId &&
+              i.dishId === where.cartId_dishId.dishId,
+          );
+        }
+        if (!found) return null;
+        const copy = { ...found };
+        if (include?.cart) {
+          copy.cart = carts.find((c) => c.id === found.cartId) ?? null;
+        }
+        return copy;
+      },
+      upsert: async ({ where, create, update }: any) => {
+        const idx = cartItems.findIndex(
+          (i) =>
+            i.cartId === where.cartId_dishId.cartId &&
+            i.dishId === where.cartId_dishId.dishId,
+        );
+        if (idx >= 0) {
+          const existing = cartItems[idx];
+          const increment = update?.quantity?.increment;
+          const direct = update?.quantity;
+          cartItems[idx] = {
+            ...existing,
+            quantity:
+              typeof increment === "number"
+                ? existing.quantity + increment
+                : typeof direct === "number"
+                  ? direct
+                  : existing.quantity,
+            updatedAt: new Date(),
+          };
+          return { ...cartItems[idx] };
+        }
+        const row = {
+          id: randomUUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          ...create,
+        };
+        cartItems.push(row);
+        return { ...row };
+      },
+      update: async ({ where, data }: any) => {
+        const found = cartItems.find((i) => i.id === where.id);
+        if (!found) throw new Error("Cart item not found");
+        Object.assign(found, data);
+        found.updatedAt = new Date();
+        return { ...found };
+      },
+      delete: async ({ where }: any) => {
+        const idx = cartItems.findIndex((i) => i.id === where.id);
+        if (idx < 0) throw new Error("Cart item not found");
+        const [removed] = cartItems.splice(idx, 1);
+        return { ...removed };
+      },
+      deleteMany: async ({ where }: any) => {
+        let count = 0;
+        for (let i = cartItems.length - 1; i >= 0; i -= 1) {
+          if (matchesWhere(cartItems[i], where)) {
+            cartItems.splice(i, 1);
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    },
+    $queryRaw: async () => [],
     $transaction: async (fn: (tx: any) => Promise<unknown>) => fn(client),
     $disconnect: async () => undefined,
     __reset: () => {
@@ -211,6 +320,8 @@ export function createFakePrisma() {
       sessions.length = 0;
       restaurants.length = 0;
       dishes.length = 0;
+      carts.length = 0;
+      cartItems.length = 0;
     },
     __users: users,
     __profiles: profiles,

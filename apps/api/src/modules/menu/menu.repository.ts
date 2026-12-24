@@ -67,3 +67,8 @@ export async function listDishes(
 export async function findDishById(id: string): Promise<Dish | null> {
   return prisma.dish.findUnique({ where: { id } });
 }
+
+export async function findDishesByIds(ids: string[]): Promise<Dish[]> {
+  if (ids.length === 0) return [];
+  return prisma.dish.findMany({ where: { id: { in: ids } } });
+}

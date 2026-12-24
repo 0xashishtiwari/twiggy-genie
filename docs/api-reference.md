@@ -163,6 +163,41 @@ menu filters above including `restaurantId`. Paginated like restaurants.
 Returns one dish, or `404` when it does not exist. `price` is a number
 (rupees), `vegType` is `veg | egg | nonveg`.
 
+## Cart
+
+All cart endpoints require authentication (cookie or Bearer JWT).
+One active cart per user, one restaurant per cart. Prices always come
+from the server-side catalogue (`unitPrice` snapshot at add time);
+client-supplied prices are never accepted.
+
+### GET /api/cart
+
+Returns the current cart: `{ id, restaurant, items, subtotal, totalItemCount }`.
+Items carry `id`, `dishId`, `dishName`, `quantity`, `unitPrice`, and
+`itemTotal`. A user with no cart gets
+`{ id: null, restaurant: null, items: [], subtotal: 0, totalItemCount: 0 }`.
+
+### POST /api/cart/items
+
+Body: `{ "dishId": "D0001", "quantity": 2 }` (quantity optional, default 1,
+max 20 per dish). Adds the dish or increments its quantity when already
+present. Fails with `404` for unknown dishes, `409` when the restaurant
+is closed or the cart already holds another restaurant's dishes, and
+`403` when the dish conflicts with the user's diet or declared allergens.
+
+### PATCH /api/cart/items/:itemId
+
+Body: `{ "quantity": 3 }` (1 to 20). Quantity zero is rejected with
+`400`; use DELETE to remove. Other users' items return `404`.
+
+### DELETE /api/cart/items/:itemId
+
+Removes one item and returns the updated cart.
+
+### DELETE /api/cart
+
+Clears all items but keeps the (now empty) cart.
+
 ## Errors
 
 | Status | Meaning |
