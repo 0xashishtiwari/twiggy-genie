@@ -14,6 +14,10 @@ export function Footer() {
           </span>
         </Link>
 
+        <p className="-mt-3 max-w-[420px] text-center text-[13px] leading-relaxed text-neutral-500">
+          One commerce backend. One MCP interface. Multiple AI experiences.
+        </p>
+
         <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
           <Link href="#how" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
             How it works

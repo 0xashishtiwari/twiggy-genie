@@ -261,9 +261,10 @@ export function Hero() {
             transition={{ duration: 0.6, delay: 0.85, ease }}
             className="mx-auto max-w-[520px] pt-7 text-[16px] leading-relaxed text-neutral-700 sm:text-[17px]"
           >
-            Twiggy Genie finds restaurants, reads menus and builds your cart
-            from a single sentence, so dinner is decided before you open five
-            other apps.
+            Twiggy Genie brings food ordering into AI conversations. Ask in
+            natural language, and Genie checks restaurants, menus, diet,
+            allergens and budget, builds your cart, and waits for your
+            approval before anything is placed.
           </motion.p>
 
           <motion.div
@@ -293,6 +294,15 @@ export function Hero() {
               <ArrowDown className="size-4" />
             </Link>
           </motion.div>
+
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.6, delay: 1.15, ease }}
+            className="pt-6 text-[12.5px] tracking-wide text-neutral-500"
+          >
+            Works through Claude, ChatGPT, Gemini, or right here in Genie.
+          </motion.p>
         </motion.div>
       </motion.div>
     </section>

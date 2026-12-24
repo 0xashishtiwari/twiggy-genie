@@ -8,8 +8,8 @@ const STEPS = [
   {
     index: "01",
     title: "Tell us what you crave.",
-    copy: "A dish, a cuisine, a budget or just a mood. Type it the way you would say it to a friend. Genie handles the searching.",
-    example: "“Paneer dishes under ₹300, nothing too spicy.”",
+    copy: "A dish, a cuisine, a budget, an ETA or just a mood. Put your diet, allergens and constraints in the same sentence. Genie handles the searching, and asks a question when something is unclear instead of guessing.",
+    example: "“Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian.”",
     image:
       "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=1400&q=80",
     alt: "Friends cooking together in a warm kitchen",
@@ -17,7 +17,7 @@ const STEPS = [
   {
     index: "02",
     title: "Discover something you love.",
-    copy: "Genie checks ratings, delivery times and allergen flags, then returns a short list you can actually choose from.",
+    copy: "Genie checks ratings, delivery times and allergen flags against your profile, then returns a short list you can actually choose from. Dishes with your allergens never reach the shortlist.",
     example: "“Rated 4.8, arrives in about 30 minutes, and no peanuts.”",
     image:
       "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1400&q=80",
@@ -26,7 +26,7 @@ const STEPS = [
   {
     index: "03",
     title: "Review, confirm and enjoy.",
-    copy: "Your picks go into an order preview with the full total. Nothing is placed until you confirm it.",
+    copy: "Your picks go into an order preview with the full total, calculated by the commerce backend. The preview creates a one-time confirmation ID, and nothing is placed until you confirm with it.",
     example: "“The preview shows ₹566 all in. Your call, always.”",
     image:
       "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1400&q=80",
@@ -44,8 +44,9 @@ export function HowItWorks() {
               Say it. Genie finds it.
             </h2>
             <p className="max-w-[360px] text-[16px] leading-relaxed text-neutral-600">
-              Three steps, in order. You talk, Genie searches menus and
-              builds the cart, you confirm.
+              One request, from a single sentence to a confirmed order. You
+              talk, Genie works through MCP tools, and the backend enforces
+              your rules.
             </p>
           </div>
         </Reveal>

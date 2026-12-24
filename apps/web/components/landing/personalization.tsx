@@ -3,7 +3,7 @@ import { Reveal } from "./reveal";
 const RULES = [
   {
     term: "Vegetarian",
-    note: "Meat free, first and always",
+    note: "Meat free, first and always, checked on the server",
   },
   {
     term: "Jain",
@@ -15,11 +15,15 @@ const RULES = [
   },
   {
     term: "Allergens",
-    note: "Peanut, gluten, dairy, shellfish flagged early",
+    note: "Blocked when declared. Unknown is never treated as safe",
   },
   {
     term: "Budget",
     note: "A usual limit you set once",
+  },
+  {
+    term: "Big orders",
+    note: "Above ₹2,000, Genie asks twice before placing",
   },
 ];
 
@@ -32,8 +36,9 @@ export function Personalization() {
             House rules.
           </h2>
           <p className="pt-5 text-[17px] leading-relaxed text-neutral-600">
-            Preferences you set once. Genie applies them to every shortlist,
-            before you even ask.
+            Your diet, allergens, city and budget live in your profile. The
+            backend checks every dish against them, whichever assistant you
+            order through.
           </p>
         </Reveal>
 

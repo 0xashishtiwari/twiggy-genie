@@ -8,8 +8,8 @@ const POINTS = [
     copy: "Items, quantities, fees and the total, set out in plain type. Nothing hides below the fold.",
   },
   {
-    title: "Nothing placed yet",
-    copy: "The ticket only becomes an order when you confirm it. Genie never taps that button for you.",
+    title: "Confirmation required",
+    copy: "The preview creates a one-time confirmation ID bound to you and this cart. It expires, and ordering cannot happen without it.",
   },
   {
     title: "Yours to edit",
@@ -52,7 +52,8 @@ export function ProductPreview() {
           </h2>
           <p className="max-w-[460px] pt-5 text-[17px] leading-relaxed text-white/65">
             Every order builds into a simple ticket before it goes anywhere.
-            Read it, change it, or confirm it. That choice stays yours.
+            Prices and totals are calculated by the commerce backend, never
+            guessed by the assistant. Read it, change it, or confirm it.
           </p>
 
           <div className="mt-10 border-t border-white/15">

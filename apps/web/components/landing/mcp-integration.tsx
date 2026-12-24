@@ -11,21 +11,28 @@ export function McpIntegration() {
               Any assistant. Same Genie.
             </h2>
             <p className="mx-auto max-w-[540px] pt-5 text-[16px] leading-relaxed text-white/65">
-              Compatible AI assistants can call Twiggy Genie through MCP.
-              Chat apps, voice assistants, everyday apps. The menus and the
-              preview come from Genie either way.
+              External assistants and Genie use the same MCP tools over one
+              commerce backend. You approve the preview, the order is placed
+              with its confirmation ID, and tracking comes back in the same
+              conversation.
             </p>
           </div>
 
           <div className="mx-auto mt-10 max-w-[560px] rounded-[20px] border border-white/15 bg-white/5 p-5 text-left">
             <p className="text-[15px] leading-relaxed text-white">
-              “Paneer under ₹300, please.”
+              “Spicy, under ₹300, arrives in 30 minutes, no peanuts. I'm
+              vegetarian.”
             </p>
             <p className="pt-2 text-[14px] leading-relaxed text-white/65">
-              Three options in budget. Confirm in Twiggy Genie when you are
-              ready.
+              Three options pass your diet, allergen and budget checks.
+              Preview is ready for your approval.
             </p>
           </div>
+
+          <p className="mx-auto mt-6 max-w-[640px] text-center font-mono text-[11px] leading-relaxed tracking-wide text-white/40">
+            search_restaurants · get_menu · add_to_cart · view_cart ·
+            preview_order · place_order · track_order · cancel_order
+          </p>
         </div>
       </Reveal>
     </section>

@@ -11,8 +11,9 @@ export function FinalCta() {
           Your next favourite meal is one conversation away.
         </h2>
         <p className="mx-auto max-w-[460px] pt-6 text-[16.5px] leading-relaxed text-neutral-600">
-          Say what you are craving. Genie searches menus, builds the preview,
-          and waits for you to confirm.
+          Say what you are craving, in Genie or through any compatible
+          assistant. Genie searches menus through MCP, builds the preview,
+          and waits for your confirmation.
         </p>
         <div className="flex items-center justify-center gap-2.5 pt-9">
           <Link
