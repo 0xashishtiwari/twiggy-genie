@@ -83,6 +83,9 @@ Authenticated. All fields optional; at least one updatable field required.
 - `allergens`: max 20 strings; normalized to lowercase, trimmed, de-duplicated.
 - `latitude`: -90..90, `longitude`: -180..180 (both nullable to clear).
 - `defaultBudget`: integer 0..100000 (whole rupees).
+- `phone`: optional formatted number, nullable to clear.
+- `spicePreference`: `mild | medium | hot`.
+- `notifications`: boolean order updates toggle.
 - Unknown fields (including `id`) are ignored and never applied.
 - `200` with the updated `{ user, profile }`; `400` on validation failure
   or an empty update.

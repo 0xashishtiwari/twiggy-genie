@@ -151,10 +151,13 @@ export function createFakePrisma() {
           id: randomUUID(),
           createdAt: new Date(),
           updatedAt: new Date(),
+          phone: null,
           deliveryAddress: null,
           latitude: null,
           longitude: null,
           defaultBudget: 500,
+          spicePreference: "MEDIUM",
+          notifications: true,
           ...data,
         };
         profiles.push(row);

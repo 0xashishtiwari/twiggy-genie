@@ -28,6 +28,12 @@ enum VegType {
   NONVEG
 }
 
+enum SpicePreference {
+  MILD
+  MEDIUM
+  HOT
+}
+
 enum CartStatus {
   ACTIVE
   CHECKED_OUT
@@ -77,6 +83,8 @@ model UserProfile {
   city            String   @default("")
   // Whole rupees, matching the integer budget contract of the eval API.
   defaultBudget   Int      @default(500)
+  spicePreference SpicePreference @default(MEDIUM)
+  notifications   Boolean @default(true)
   deliveryAddress String?
   latitude        Float?
   longitude       Float?

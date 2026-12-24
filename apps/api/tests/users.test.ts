@@ -95,6 +95,31 @@ describe("PATCH /api/users/me", () => {
     expect(res.body.data.profile.deliveryAddress).toContain("Indiranagar");
   });
 
+  it("updates phone, spice preference and notifications", async () => {
+    const token = await loginToken();
+    const res = await request(app)
+      .patch("/api/users/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        phone: "+91 98765 43210",
+        spicePreference: "hot",
+        notifications: false,
+        city: "Mumbai",
+      })
+      .expect(200);
+
+    expect(res.body.data.profile.phone).toBe("+91 98765 43210");
+    expect(res.body.data.profile.spicePreference).toBe("hot");
+    expect(res.body.data.profile.notifications).toBe(false);
+    expect(res.body.data.profile.city).toBe("Mumbai");
+
+    await request(app)
+      .patch("/api/users/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ spicePreference: "extra-hot" })
+      .expect(400);
+  });
+
   it("rejects an invalid diet value", async () => {
     const token = await loginToken();
     await request(app)

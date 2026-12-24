@@ -16,10 +16,13 @@ export interface AuthUser {
 export interface AuthProfile {
   id: string;
   userId: string;
+  phone: string | null;
   diet: string;
   allergens: string[];
   city: string;
   defaultBudget: number;
+  spicePreference: string;
+  notifications: boolean;
   deliveryAddress: string | null;
   latitude: number | null;
   longitude: number | null;

@@ -5,14 +5,26 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { Bell, Check, Leaf, LogOut, Save } from "lucide-react";
+import { Bell, Check, Loader2, LogOut, Save } from "lucide-react";
 import type { UserProfile } from "@/lib/types";
 import { useApp } from "@/lib/store/app-context";
 import { useAuth } from "@/lib/store/auth-context";
 import { apiClient } from "@/lib/api/client";
+import { getApiErrorMessage, type MeResponse } from "@/lib/api/auth";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+const coordinateSchema = (label: string, min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => {
+      if (value === "") return true;
+      const parsed = Number(value);
+      return !Number.isNaN(parsed) && parsed >= min && parsed <= max;
+    }, `${label} must be between ${min} and ${max}`);
 
 const settingsSchema = z.object({
   name: z.string().trim().min(2, "Please add your name"),
@@ -20,14 +32,42 @@ const settingsSchema = z.object({
   phone: z
     .string()
     .trim()
-    .refine((v) => /^[+\d][\d\s-]{8,14}$/.test(v), "Add a valid phone number"),
-  address: z.string().trim().min(8, "Please add your usual delivery address"),
-  vegOnly: z.boolean(),
+    .refine(
+      (value) => value === "" || /^[+\d][\d\s-]{7,19}$/.test(value),
+      "Add a valid phone number",
+    ),
+  city: z.string().trim().max(100),
+  address: z.string().trim().max(500),
+  latitude: coordinateSchema("Latitude", -90, 90),
+  longitude: coordinateSchema("Longitude", -180, 180),
+  diet: z.enum(["veg", "nonveg", "jain", "eggetarian"]),
+  allergens: z.string().trim().max(500),
+  defaultBudget: z.number().int().min(0).max(100_000),
   spicePreference: z.enum(["Mild", "Medium", "Hot"]),
   notifications: z.boolean(),
 });
 
 type SettingsValues = z.infer<typeof settingsSchema>;
+
+type DietOption = SettingsValues["diet"];
+const DIET_OPTIONS: { value: DietOption; label: string }[] = [
+  { value: "veg", label: "Vegetarian" },
+  { value: "jain", label: "Jain" },
+  { value: "eggetarian", label: "Eggetarian" },
+  { value: "nonveg", label: "Non-vegetarian" },
+];
+
+const SPICE_LABELS: Record<string, SettingsValues["spicePreference"]> = {
+  mild: "Mild",
+  medium: "Medium",
+  hot: "Hot",
+};
+
+interface PatchResponse {
+  success: boolean;
+  message: string;
+  data: MeResponse;
+}
 
 function Toggle({
   checked,
@@ -66,51 +106,92 @@ export function SettingsView() {
   const app = useApp();
   const auth = useAuth();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [saved, setSaved] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const profile = auth.user?.profile;
+  const displayName = auth.user?.user.name ?? app.user.name;
+  const displayEmail = auth.user?.user.email ?? app.user.email;
 
   const {
     register,
     handleSubmit,
     watch,
     setValue,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<SettingsValues>({
     resolver: zodResolver(settingsSchema),
     defaultValues: {
-      ...app.user,
-      name: auth.user?.user.name ?? app.user.name,
-      email: auth.user?.user.email ?? app.user.email,
-      address: auth.user?.profile.deliveryAddress ?? app.user.address,
-      vegOnly: auth.user ? auth.user.profile.diet === "veg" : app.user.vegOnly,
+      name: displayName,
+      email: displayEmail,
+      phone: profile?.phone ?? app.user.phone,
+      city: profile?.city ?? "",
+      address: profile?.deliveryAddress ?? app.user.address,
+      latitude: profile?.latitude != null ? String(profile.latitude) : "",
+      longitude: profile?.longitude != null ? String(profile.longitude) : "",
+      diet:
+        (profile?.diet as SettingsValues["diet"] | undefined) ??
+        (app.user.vegOnly ? "veg" : "nonveg"),
+      allergens: profile?.allergens.join(", ") ?? "",
+      defaultBudget: profile?.defaultBudget ?? 500,
+      spicePreference: profile
+        ? (SPICE_LABELS[profile.spicePreference] ?? "Medium")
+        : app.user.spicePreference,
+      notifications: profile?.notifications ?? app.user.notifications,
     },
   });
 
-  const vegOnly = watch("vegOnly");
+  const diet = watch("diet");
   const notifications = watch("notifications");
   const spice = watch("spicePreference");
 
-  const onSubmit = handleSubmit((values) => {
-    const next: UserProfile = values;
+  const onSubmit = handleSubmit(async (values) => {
+    setFormError(null);
+    const payload = {
+      name: values.name,
+      phone: values.phone.trim() === "" ? null : values.phone.trim(),
+      city: values.city.trim(),
+      deliveryAddress: values.address.trim() === "" ? null : values.address.trim(),
+      latitude: values.latitude.trim() === "" ? null : Number(values.latitude),
+      longitude: values.longitude.trim() === "" ? null : Number(values.longitude),
+      diet: values.diet,
+      allergens: values.allergens
+        .split(",")
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean),
+      defaultBudget: values.defaultBudget,
+      spicePreference: values.spicePreference.toLowerCase(),
+      notifications: values.notifications,
+    };
+
+    try {
+      const { data } = await apiClient.patch<PatchResponse>("/users/me", payload);
+      queryClient.setQueryData(["me"], data.data);
+    } catch (error) {
+      setFormError(getApiErrorMessage(error));
+      return;
+    }
+
+    const next: UserProfile = {
+      ...app.user,
+      name: values.name,
+      email: values.email,
+      phone: values.phone,
+      address: values.address,
+      vegOnly: values.diet === "veg",
+      spicePreference: values.spicePreference,
+      notifications: values.notifications,
+    };
     app.updateUser(next);
-    // Best-effort sync to the backend profile. The local app state
-    // stays the source of truth for settings the API does not cover
-    // yet (phone, spice preference, notifications), so failures here
-    // never block the UI.
-    void apiClient
-      .patch("/users/me", {
-        name: values.name,
-        deliveryAddress: values.address,
-        diet: values.vegOnly ? "veg" : undefined,
-      })
-      .catch(() => undefined);
     setSaved(true);
     setTimeout(() => setSaved(false), 2200);
   });
 
   const inputClass =
-    "w-full rounded-[18px] border border-border bg-background/60 px-4 py-3 text-[14px] text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-accent/40 focus:bg-surface focus:ring-4 focus:ring-accent/10";
+    "w-full rounded-[18px] border border-border bg-background/60 px-4 py-3 text-[14px] text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-accent/40 focus:bg-surface focus:ring-4 focus:ring-accent/10 disabled:opacity-60";
 
-  const initials = app.user.name
+  const initials = displayName
     .split(" ")
     .map((p) => p[0])
     .slice(0, 2)
@@ -126,7 +207,7 @@ export function SettingsView() {
       >
         <h1 className="font-serif text-[28px] font-semibold italic tracking-tight text-foreground">Settings</h1>
         <p className="pt-1 text-[14px] text-muted-foreground">
-          Saved preferences apply to every order.
+          Saved preferences apply to every order, through any assistant.
         </p>
       </motion.div>
 
@@ -135,9 +216,10 @@ export function SettingsView() {
           {initials}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-[16px] font-semibold text-foreground">{app.user.name}</p>
+          <p className="truncate text-[16px] font-semibold text-foreground">{displayName}</p>
           <p className="truncate text-[13px] text-muted-foreground">
-            {app.user.email} · {app.user.phone}
+            {displayEmail}
+            {profile?.phone ? ` · ${profile.phone}` : ""}
           </p>
         </div>
       </div>
@@ -145,81 +227,123 @@ export function SettingsView() {
       <form
         onSubmit={onSubmit}
         noValidate
-        className="mt-4 space-y-4 rounded-panel border border-border bg-surface p-5 shadow-soft sm:p-6"
+        className="mt-4 space-y-7 rounded-panel border border-border bg-surface p-5 shadow-soft sm:p-6"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="settings-name" className="pb-1.5 block text-[13px] font-medium text-foreground">
-              Full name
-            </label>
-            <input id="settings-name" className={inputClass} placeholder="Your name" {...register("name")} />
-            {errors.name ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.name.message}</p> : null}
-          </div>
-          <div>
-            <label htmlFor="settings-phone" className="pb-1.5 block text-[13px] font-medium text-foreground">
-              Phone
-            </label>
-            <input id="settings-phone" className={inputClass} placeholder="+91 98765 43210" inputMode="tel" {...register("phone")} />
-            {errors.phone ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.phone.message}</p> : null}
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="settings-email" className="pb-1.5 block text-[13px] font-medium text-foreground">
-            Email
-          </label>
-          <input id="settings-email" className={inputClass} placeholder="you@example.com" type="email" {...register("email")} />
-          {errors.email ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.email.message}</p> : null}
-        </div>
-
-        <div>
-          <label htmlFor="settings-address" className="pb-1.5 block text-[13px] font-medium text-foreground">
-            Default delivery address
-          </label>
-          <textarea id="settings-address" rows={2} className={cn(inputClass, "resize-none")} placeholder="Flat, street, landmark" {...register("address")} />
-          {errors.address ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.address.message}</p> : null}
-        </div>
-
-        <div className="space-y-3 border-t border-border pt-5">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#eaf5ec] text-[#1a7a34]">
-                <Leaf className="size-4" />
-              </span>
-              <div>
-                <p className="text-[14px] font-medium text-foreground">Vegetarian only</p>
-                <p className="text-[12.5px] text-muted-foreground">
-                  Genie will only suggest veg dishes.
-                </p>
-              </div>
+        <section>
+          <h2 className="pb-4 font-serif text-[19px] font-semibold italic text-foreground">
+            Account
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="settings-name" className="pb-1.5 block text-[13px] font-medium text-foreground">
+                Full name
+              </label>
+              <input id="settings-name" className={inputClass} placeholder="Your name" {...register("name")} />
+              {errors.name ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.name.message}</p> : null}
             </div>
-            <Toggle
-              label="Vegetarian only"
-              checked={vegOnly}
-              onChange={(v) => setValue("vegOnly", v, { shouldValidate: true })}
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-dark">
-                <Bell className="size-4" />
-              </span>
-              <div>
-                <p className="text-[14px] font-medium text-foreground">Order updates</p>
-                <p className="text-[12.5px] text-muted-foreground">
-                  Gentle nudges when your food is on its way.
-                </p>
-              </div>
+            <div>
+              <label htmlFor="settings-phone" className="pb-1.5 block text-[13px] font-medium text-foreground">
+                Phone
+              </label>
+              <input id="settings-phone" className={inputClass} placeholder="+91 98765 43210" inputMode="tel" {...register("phone")} />
+              {errors.phone ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.phone.message}</p> : null}
             </div>
-            <Toggle
-              label="Order updates"
-              checked={notifications}
-              onChange={(v) => setValue("notifications", v, { shouldValidate: true })}
-            />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="pt-4">
+            <label htmlFor="settings-email" className="pb-1.5 block text-[13px] font-medium text-foreground">
+              Email
+            </label>
+            <input id="settings-email" className={inputClass} type="email" disabled {...register("email")} />
+            <p className="pt-1.5 text-[12px] text-muted-foreground">
+              Email is used to sign in and cannot be changed here yet.
+            </p>
+          </div>
+        </section>
+
+        <section className="border-t border-border pt-6">
+          <h2 className="pb-4 font-serif text-[19px] font-semibold italic text-foreground">
+            Delivery
+          </h2>
+          <div>
+            <label htmlFor="settings-address" className="pb-1.5 block text-[13px] font-medium text-foreground">
+              Default delivery address
+            </label>
+            <textarea id="settings-address" rows={2} className={cn(inputClass, "resize-none")} placeholder="Flat, street, landmark" {...register("address")} />
+            {errors.address ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.address.message}</p> : null}
+          </div>
+
+          <div className="grid gap-4 pt-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="settings-city" className="pb-1.5 block text-[13px] font-medium text-foreground">
+                City
+              </label>
+              <input id="settings-city" className={inputClass} placeholder="Bengaluru" {...register("city")} />
+              {errors.city ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.city.message}</p> : null}
+            </div>
+            <div>
+              <label htmlFor="settings-latitude" className="pb-1.5 block text-[13px] font-medium text-foreground">
+                Latitude <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <input id="settings-latitude" className={inputClass} placeholder="12.9716" inputMode="decimal" {...register("latitude")} />
+              {errors.latitude ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.latitude.message}</p> : null}
+            </div>
+            <div>
+              <label htmlFor="settings-longitude" className="pb-1.5 block text-[13px] font-medium text-foreground">
+                Longitude <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <input id="settings-longitude" className={inputClass} placeholder="77.5946" inputMode="decimal" {...register("longitude")} />
+              {errors.longitude ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.longitude.message}</p> : null}
+            </div>
+          </div>
+        </section>
+
+        <section className="border-t border-border pt-6">
+          <h2 className="pb-4 font-serif text-[19px] font-semibold italic text-foreground">
+            Food preferences
+          </h2>
+
+          <p className="pb-2 text-[13px] font-medium text-foreground">Diet</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Diet preference">
+            {DIET_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={diet === option.value}
+                onClick={() => setValue("diet", option.value, { shouldValidate: true })}
+                className={cn(
+                  "rounded-full border px-3 py-2.5 text-[13px] transition-all duration-200 cursor-pointer",
+                  diet === option.value
+                    ? "border-neutral-950 bg-neutral-950 font-medium text-white"
+                    : "border-border bg-background/60 text-muted-foreground hover:border-muted-dark hover:text-foreground",
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          {errors.diet ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.diet.message}</p> : null}
+
+          <div className="grid gap-4 pt-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="settings-allergens" className="pb-1.5 block text-[13px] font-medium text-foreground">
+                Allergens to avoid
+              </label>
+              <input id="settings-allergens" className={inputClass} placeholder="peanut, dairy, gluten" {...register("allergens")} />
+              <p className="pt-1.5 text-[12px] text-muted-foreground">Separate with commas.</p>
+              {errors.allergens ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.allergens.message}</p> : null}
+            </div>
+            <div>
+              <label htmlFor="settings-budget" className="pb-1.5 block text-[13px] font-medium text-foreground">
+                Usual budget (₹)
+              </label>
+              <input id="settings-budget" className={inputClass} type="number" min={0} max={100000} inputMode="numeric" {...register("defaultBudget", { valueAsNumber: true })} />
+              {errors.defaultBudget ? <p className="pt-1.5 text-[12px] text-[#b3261e]">{errors.defaultBudget.message}</p> : null}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-6">
             <p className="text-[14px] font-medium text-foreground">Spice, as you like it</p>
             <div className="flex rounded-full bg-muted p-1">
               {(["Mild", "Medium", "Hot"] as const).map((level) => (
@@ -239,7 +363,39 @@ export function SettingsView() {
               ))}
             </div>
           </div>
-        </div>
+
+          <div className="flex items-center justify-between gap-4 pt-6">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-dark">
+                <Bell className="size-4" />
+              </span>
+              <div>
+                <p className="text-[14px] font-medium text-foreground">Order updates</p>
+                <p className="text-[12.5px] text-muted-foreground">
+                  Gentle nudges when your food is on its way.
+                </p>
+              </div>
+            </div>
+            <Toggle
+              label="Order updates"
+              checked={notifications}
+              onChange={(v) => setValue("notifications", v, { shouldValidate: true })}
+            />
+          </div>
+        </section>
+
+        {formError ? (
+          <motion.p
+            key={formError}
+            role="alert"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="rounded-2xl bg-[#fdf0ef] px-4 py-3 text-[13.5px] leading-relaxed text-[#b3261e]"
+          >
+            {formError}
+          </motion.p>
+        ) : null}
 
         <div className="flex items-center justify-end gap-3 pt-2">
           {saved ? (
@@ -251,9 +407,13 @@ export function SettingsView() {
               <Check className="size-4" /> Saved
             </motion.span>
           ) : null}
-          <Button type="submit" size="md" className="rounded-2xl px-6">
-            <Save className="size-4" />
-            Save changes
+          <Button type="submit" size="md" className="rounded-2xl px-6" disabled={isSubmitting}>
+            {isSubmitting ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}
+            {isSubmitting ? "Saving…" : "Save changes"}
           </Button>
         </div>
       </form>
@@ -262,7 +422,7 @@ export function SettingsView() {
         <div>
           <p className="text-[14px] font-medium text-foreground">Session</p>
           <p className="pt-0.5 text-[12.5px] text-muted-foreground">
-            Signed in as {auth.user?.user.email ?? app.user.email}
+            Signed in as {displayEmail}
           </p>
         </div>
         <Button

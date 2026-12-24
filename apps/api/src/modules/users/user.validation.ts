@@ -26,8 +26,18 @@ export const allergenListSchema = z
  * request body (id, userId, timestamps, auth fields) is stripped by
  * Zod and never reaches the service, preventing mass assignment.
  */
+export const SPICE_PREFERENCE_VALUES = ["mild", "medium", "hot"] as const;
+export type SpicePreferenceInput = (typeof SPICE_PREFERENCE_VALUES)[number];
+
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
+  phone: z
+    .string()
+    .trim()
+    .max(20)
+    .refine((v) => /^[+\d][\d\s-]{7,19}$/.test(v), "Invalid phone number")
+    .nullable()
+    .optional(),
   city: z.string().trim().max(100).optional(),
   deliveryAddress: z.string().trim().max(500).nullable().optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
@@ -35,6 +45,8 @@ export const updateProfileSchema = z.object({
   diet: dietSchema.optional(),
   allergens: allergenListSchema.optional(),
   defaultBudget: z.number().int().min(0).max(100_000).optional(),
+  spicePreference: z.enum(SPICE_PREFERENCE_VALUES).optional(),
+  notifications: z.boolean().optional(),
 });
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
