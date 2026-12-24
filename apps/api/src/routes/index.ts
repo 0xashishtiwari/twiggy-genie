@@ -1,0 +1,10 @@
+import { Router } from "express";
+import { authRoutes } from "../modules/auth/auth.routes";
+import { evaluationRoutes } from "../modules/evaluation/evaluation.routes";
+import { userRoutes } from "../modules/users/user.routes";
+
+export const apiRoutes = Router();
+
+apiRoutes.use("/auth", authRoutes);
+apiRoutes.use("/users", userRoutes);
+apiRoutes.use("/eval", evaluationRoutes);

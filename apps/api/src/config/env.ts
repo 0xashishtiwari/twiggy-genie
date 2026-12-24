@@ -1,0 +1,49 @@
+import { z } from "zod";
+
+/**
+ * Environment is parsed lazily on first use so tests can set process.env
+ * before importing the app, and so a missing variable fails at startup
+ * with a readable message instead of a stack of undefined values.
+ */
+const envSchema = z.object({
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  JWT_SECRET: z
+    .string()
+    .min(32, "JWT_SECRET must be at least 32 characters. Use a long random value."),
+  PORT: z.coerce.number().int().positive().default(5000),
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  WEB_URL: z.string().url().default("http://localhost:3000"),
+  JWT_EXPIRES_IN: z.string().min(1).default("15m"),
+  EVAL_TOKEN_EXPIRES_DAYS: z.coerce.number().int().positive().default(7),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+let cachedEnv: Env | null = null;
+
+export function getEnv(): Env {
+  if (!cachedEnv) {
+    cachedEnv = envSchema.parse(process.env);
+  }
+  return cachedEnv;
+}
+
+const UNIT_MS: Record<string, number> = {
+  s: 1_000,
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000,
+};
+
+/** Parses durations like "15m", "1h", "7d" into milliseconds. */
+export function parseDurationMs(value: string): number {
+  const match = /^(\d+)(s|m|h|d)$/.exec(value.trim());
+  const amount = match?.[1];
+  const unit = match?.[2];
+  if (!amount || !unit) {
+    throw new Error(
+      `Invalid duration "${value}". Expected a number followed by s, m, h, or d (for example "15m").`,
+    );
+  }
+  return Number(amount) * (UNIT_MS[unit] ?? 0);
+}

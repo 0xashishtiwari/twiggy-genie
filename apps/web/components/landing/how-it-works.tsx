@@ -1,34 +1,34 @@
-import Image from "next/image";
 import { Reveal } from "./reveal";
+import { StepImage } from "./step-image";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
   {
-    index: "01",
+    numeral: "I",
     title: "Tell us what you crave.",
     copy: "A dish, a cuisine, a budget or just a mood. Type it the way you would say it to a friend. Genie handles the searching.",
-    quote: "“Paneer dishes under ₹300, nothing too spicy.”",
+    example: "“Paneer dishes under ₹300, nothing too spicy.”",
     image:
       "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=1400&q=80",
     alt: "Friends cooking together in a warm kitchen",
   },
   {
-    index: "02",
+    numeral: "II",
     title: "Discover something you love.",
     copy: "Genie checks ratings, delivery times and allergen flags, then returns a short list you can actually choose from.",
-    quote: "“Rated 4.8, arrives in about 30 minutes, and no peanuts.”",
+    example: "“Rated 4.8, arrives in about 30 minutes, and no peanuts.”",
     image:
       "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1400&q=80",
     alt: "A calm, welcoming restaurant interior",
   },
   {
-    index: "03",
+    numeral: "III",
     title: "Review, confirm and enjoy.",
     copy: "Your picks go into an order preview with the full total. Nothing is placed until you confirm it.",
-    quote: "“The preview shows ₹558 all in. Your call, always.”",
+    example: "“The preview shows ₹566 all in. Your call, always.”",
     image:
-      "https://images.unsplash.com/photo-1466978913421-501180b1ec04?auto=format&fit=crop&w=1400&q=80",
-    alt: "An evening dinner table set under warm lights",
+      "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1400&q=80",
+    alt: "A plated dinner course in soft evening light",
   },
 ];
 
@@ -36,44 +36,38 @@ export function HowItWorks() {
   return (
     <section id="how" className="bg-ivory py-24 text-forest sm:py-32">
       <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
-        <Reveal className="max-w-[640px]">
+        <Reveal className="mx-auto max-w-[640px] text-center">
           <h2 className="text-4xl font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl">
             From craving to confirmation.
           </h2>
+          <p className="pt-5 text-[17px] leading-relaxed text-forest/60">
+            Three steps, in order. You talk, Genie searches, you confirm.
+          </p>
         </Reveal>
 
-        <div className="pt-16 sm:pt-20">
+        <div className="pt-10">
           {STEPS.map((step, i) => (
-            <Reveal key={step.index} delay={0.05}>
-              <div
-                className={cn(
-                  "grid items-center gap-10 border-t border-stone-soft py-14 last:pb-0 sm:py-16 lg:grid-cols-2 lg:gap-20",
-                )}
-              >
-                <div className={cn(i % 2 === 1 && "lg:order-2")}>
-                  <p className="text-[13px] font-medium tracking-[0.25em] text-sage-dark">
-                    {step.index}
+            <Reveal key={step.numeral} delay={0.05}>
+              <div className="grid items-center gap-10 border-t border-stone-soft py-14 sm:py-20 lg:grid-cols-12 lg:gap-14">
+                <div className={cn("lg:col-span-5", i % 2 === 1 && "lg:order-2")}>
+                  <p className="text-[15px] font-medium tracking-[0.3em] text-sage-dark">
+                    {step.numeral}
                   </p>
-                  <h3 className="pt-4 text-3xl font-medium leading-tight tracking-[-0.01em] sm:text-[40px]">
+                  <h3 className="pt-4 text-[32px] font-medium leading-[1.12] tracking-[-0.01em] sm:text-[42px]">
                     {step.title}
                   </h3>
-                  <p className="max-w-[460px] pt-4 text-[16.5px] leading-relaxed text-forest/65">
+                  <p className="max-w-[440px] pt-4 text-[16.5px] leading-relaxed text-forest/65">
                     {step.copy}
                   </p>
-                  <blockquote className="mt-7 max-w-[440px] border-l-2 border-sage pl-4 text-[15px] leading-relaxed text-forest/70">
-                    {step.quote}
-                  </blockquote>
+                  <span aria-hidden className="mt-8 block h-px w-12 bg-sage" />
+                  <p className="max-w-[440px] pt-5 text-[15px] leading-relaxed text-forest/70">
+                    {step.example}
+                  </p>
                 </div>
 
-                <div className={cn(i % 2 === 1 && "lg:order-1")}>
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-[28px] bg-stone-soft">
-                    <Image
-                      src={step.image}
-                      alt={step.alt}
-                      fill
-                      sizes="(max-width: 1024px) 100vw, 560px"
-                      className="object-cover"
-                    />
+                <div className={cn("lg:col-span-7", i % 2 === 1 && "lg:order-1")}>
+                  <div className="relative mx-auto aspect-[16/10] w-full max-w-[680px] overflow-hidden rounded-b-[28px] rounded-t-[999px] bg-stone-soft">
+                    <StepImage src={step.image} alt={step.alt} />
                   </div>
                 </div>
               </div>

@@ -1,0 +1,277 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+/// User dietary preference. The API accepts the lowercase forms
+/// (veg, nonveg, jain, eggetarian) and maps them to these values.
+enum Diet {
+  VEG
+  NONVEG
+  JAIN
+  EGGETARIAN
+}
+
+/// Catalogue dish classification. Mirrors dataset `veg_type` values:
+/// "veg", "egg", "nonveg".
+enum VegType {
+  VEG
+  EGG
+  NONVEG
+}
+
+enum CartStatus {
+  ACTIVE
+  CHECKED_OUT
+  ABANDONED
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+// ---------------------------------------------------------------------------
+// User management
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  // Nullable so future OAuth users can exist without a password.
+  passwordHash String?
+  name         String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  profile       UserProfile?
+  sessions      AuthSession[]
+  carts         Cart[]
+  orders        Order[]
+  confirmations OrderConfirmation[]
+  conversations Conversation[]
+
+  @@index([email])
+}
+
+model UserProfile {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @unique @db.Uuid
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Optional at signup; filled in later from profile settings.
+  phone           String?
+  diet            Diet     @default(NONVEG)
+  allergens       String[] @default([])
+  city            String   @default("")
+  // Whole rupees, matching the integer budget contract of the eval API.
+  defaultBudget   Int      @default(500)
+  deliveryAddress String?
+  latitude        Float?
+  longitude       Float?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// Server-side session record. The raw JWT (web) or raw bearer token
+/// (evaluation/MCP) is never stored, only its SHA-256 hash.
+model AuthSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+}
+
+// ---------------------------------------------------------------------------
+// Food catalogue (seeded from /dataset, IDs preserved exactly)
+// ---------------------------------------------------------------------------
+
+model Restaurant {
+  id          String  @id
+  name        String
+  city        String
+  cuisine     String
+  description String
+  lat         Float
+  lng         Float
+  rating      Float
+  openHours   String  @map("open_hours")
+  isOpen      Boolean @map("is_open")
+  priceBand   Int     @map("price_band")
+
+  dishes Dish[]
+  orders Order[]
+
+  @@index([city])
+  @@index([cuisine])
+  @@index([isOpen])
+}
+
+model Dish {
+  id           String     @id
+  restaurantId String     @map("restaurant_id")
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  vegType      VegType    @map("veg_type")
+  jainFriendly Boolean    @map("jain_friendly")
+  spiceLevel   Int        @map("spice_level")
+  allergens    String[]   @default([])
+  price        Decimal    @db.Decimal(10, 2)
+  prepMinutes  Int        @map("prep_minutes")
+  rating       Float
+
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([restaurantId])
+  @@index([restaurantId, vegType])
+  @@index([jainFriendly])
+  @@index([price])
+}
+
+// ---------------------------------------------------------------------------
+// Cart
+// ---------------------------------------------------------------------------
+
+model Cart {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    CartStatus @default(ACTIVE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  items         CartItem[]
+  confirmations OrderConfirmation[]
+
+  @@index([userId, status])
+}
+
+model CartItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  cartId    String   @db.Uuid
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  dishId    String
+  dish      Dish     @relation(fields: [dishId], references: [id], onDelete: Restrict)
+  quantity  Int
+  // Menu price captured when the item was added to the cart.
+  unitPrice Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([cartId, dishId])
+  @@index([dishId])
+}
+
+// ---------------------------------------------------------------------------
+// Orders
+// ---------------------------------------------------------------------------
+
+model Order {
+  id                  String      @id @default(uuid()) @db.Uuid
+  userId              String      @db.Uuid
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurantId        String
+  restaurant          Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  status              OrderStatus @default(PLACED)
+  subtotal            Decimal     @db.Decimal(12, 2)
+  deliveryFee         Decimal     @db.Decimal(12, 2)
+  total               Decimal     @db.Decimal(12, 2)
+  deliveryAddress     String
+  deliveryLatitude    Float?
+  deliveryLongitude   Float?
+  estimatedDeliveryAt DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  items OrderItem[]
+
+  @@index([userId, createdAt])
+  @@index([restaurantId])
+  @@index([status])
+}
+
+model OrderItem {
+  id         String  @id @default(uuid()) @db.Uuid
+  orderId    String  @db.Uuid
+  order      Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dishId     String
+  dish       Dish    @relation(fields: [dishId], references: [id], onDelete: Restrict)
+  // Snapshots taken at order time so later menu changes cannot
+  // rewrite the history of a placed order.
+  dishName   String
+  quantity   Int
+  unitPrice  Decimal @db.Decimal(10, 2)
+  totalPrice Decimal @db.Decimal(12, 2)
+
+  @@index([orderId])
+  @@index([dishId])
+}
+
+/// One-time confirmation record for the preview-order to place-order
+/// flow. Only hashes are stored: of the confirmation ID handed to the
+/// client, and of the cart snapshot the user reviewed.
+model OrderConfirmation {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @db.Uuid
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cartId             String    @db.Uuid
+  cart               Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  confirmationIdHash String    @unique
+  cartSnapshotHash   String
+  totalAmount        Decimal   @db.Decimal(12, 2)
+  expiresAt          DateTime
+  usedAt             DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// AI conversations and evaluation dataset
+// ---------------------------------------------------------------------------
+
+/// Conversation metadata only. Message history and agent state will live
+/// in LangGraph's official PostgreSQL checkpointer tables later; there
+/// is deliberately no custom checkpoint model here.
+model Conversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+/// One row per sample request from dataset/intents.json. The numeric
+/// dataset `id` is preserved in sourceIntentId; `profile` and `expect`
+/// are stored verbatim as JSON.
+model EvaluationIntent {
+  id             String   @id @default(uuid()) @db.Uuid
+  sourceIntentId Int      @unique @map("source_intent_id")
+  profile        Json
+  intentText     String   @map("intent_text")
+  expectedResult Json     @map("expected_result")
+  createdAt      DateTime @default(now())
+}

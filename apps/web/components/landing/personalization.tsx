@@ -1,69 +1,61 @@
-import Image from "next/image";
 import { Reveal } from "./reveal";
 
-const MAIN_IMAGE =
-  "https://images.unsplash.com/photo-1540189549336-e6e99c629fe0?auto=format&fit=crop&w=1400&q=80";
-
-const PREFERENCES = [
+const RULES = [
   {
-    title: "Vegetarian",
-    copy: "Every suggestion starts meat free when that is how you eat.",
+    term: "Vegetarian",
+    note: "Meat free, first and always",
   },
   {
-    title: "Jain",
-    copy: "Counted separately, with root vegetables, onion and garlic left out.",
+    term: "Jain",
+    note: "No root vegetables, onion or garlic",
   },
   {
-    title: "Eggetarian and non-vegetarian",
-    copy: "Eggs counted on their own, meat labelled clearly. No guessing.",
+    term: "Eggetarian, non-veg",
+    note: "Eggs and meat labelled separately",
   },
   {
-    title: "Allergens",
-    copy: "Peanut, gluten, dairy and shellfish flags show before an item reaches your cart.",
+    term: "Allergens",
+    note: "Peanut, gluten, dairy, shellfish flagged early",
   },
   {
-    title: "Budget",
-    copy: "Set a usual budget once. Shortlists stay inside it unless you ask otherwise.",
+    term: "Budget",
+    note: "A usual limit you set once",
   },
 ];
 
 export function Personalization() {
   return (
     <section id="about" className="bg-ivory py-24 text-forest sm:py-32">
-      <div className="mx-auto grid w-full max-w-[1280px] items-center gap-14 px-5 sm:px-8 lg:grid-cols-12 lg:gap-16">
-        <Reveal className="lg:col-span-5">
-          <h2 className="max-w-[440px] text-4xl font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl">
-            It remembers how you eat.
+      <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
+        <Reveal className="mx-auto max-w-[560px] text-center">
+          <h2 className="text-4xl font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl">
+            House rules.
           </h2>
-          <p className="max-w-[440px] pt-5 text-[17px] leading-relaxed text-forest/65">
-            Genie saves the preferences that matter to you, so suggestions fit
-            your table from the first chat.
+          <p className="pt-5 text-[17px] leading-relaxed text-forest/65">
+            Preferences you set once. Genie applies them to every shortlist,
+            before you even ask.
           </p>
+        </Reveal>
 
-          <div className="mt-10 border-t border-stone-soft">
-            {PREFERENCES.map((pref) => (
+        <Reveal delay={0.1}>
+          <div className="mx-auto mt-14 max-w-[860px]">
+            {RULES.map((rule) => (
               <div
-                key={pref.title}
-                className="grid gap-1 border-b border-stone-soft py-4 sm:grid-cols-[190px_1fr] sm:gap-5"
+                key={rule.term}
+                className="flex flex-col gap-1 border-b border-stone-soft py-5 first:border-t sm:flex-row sm:items-baseline sm:gap-0 sm:py-6"
               >
-                <h3 className="text-[15px] font-semibold">{pref.title}</h3>
-                <p className="max-w-[380px] text-[14px] leading-relaxed text-forest/60">
-                  {pref.copy}
+                <h3 className="shrink-0 text-[18px] font-medium sm:w-[220px] sm:text-[20px]">
+                  {rule.term}
+                </h3>
+                <span
+                  aria-hidden
+                  className="mx-5 hidden flex-1 -translate-y-1 border-b-2 border-dotted border-forest/35 sm:block"
+                />
+                <p className="text-[15px] leading-relaxed text-forest/60 sm:max-w-[320px] sm:text-right sm:text-[16px]">
+                  {rule.note}
                 </p>
               </div>
             ))}
-          </div>
-        </Reveal>
-
-        <Reveal delay={0.1} className="lg:col-span-7">
-          <div className="relative mx-auto aspect-[4/3] max-w-[640px] overflow-hidden rounded-[28px] bg-stone-soft lg:aspect-[5/4]">
-            <Image
-              src={MAIN_IMAGE}
-              alt="A colorful, nourishing bowl of fresh vegetables and grains"
-              fill
-              sizes="(max-width: 1024px) 100vw, 640px"
-              className="object-cover"
-            />
           </div>
         </Reveal>
       </div>
