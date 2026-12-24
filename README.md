@@ -1,159 +1,326 @@
-# Turborepo starter
+# Twiggy Genie
 
-This Turborepo starter is maintained by the Turborepo core team.
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=28&duration=3000&pause=1000&color=F97316&center=true&vCenter=true&width=750&lines=Food+ordering+through+AI.;One+commerce+backend.;One+MCP+interface.;Every+AI+assistant." alt="Twiggy Genie" />
+</p>
 
-## Using this example
+<p align="center">
+  **Order from Twiggy through Claude, ChatGPT, Gemini or Genie.**
+</p>
 
-Run the following command:
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-In%20Development-orange?style=flat-square" />
+  <img src="https://img.shields.io/badge/Protocol-Model%20Context%20Protocol-blueviolet?style=flat-square" />
+  <img src="https://img.shields.io/badge/Language-TypeScript-blue?style=flat-square" />
+</p>
 
-```sh
-npx create-turbo@latest
+---
+
+## Overview
+
+Twiggy Genie brings food ordering into AI conversations.
+
+Instead of navigating a food delivery application manually, users can tell an AI assistant what they want, and the assistant can interact with Twiggy's commerce platform through the **Model Context Protocol (MCP)**.
+
+A user can request a meal using natural language, specify dietary preferences, allergens, budget and delivery constraints, and let the AI assistant handle the ordering workflow.
+
+Twiggy Genie consists of three core components:
+
+1. **Twiggy Commerce API:** A backend that manages restaurants, menus, carts and orders.
+2. **Twiggy MCP Server:** Exposes commerce operations as authenticated MCP tools.
+3. **Genie:** Twiggy's own AI-powered web agent that uses the same MCP tools available to external AI assistants.
+
+The goal is simple: make Twiggy's commerce capabilities accessible from any MCP-compatible AI assistant.
+
+## The Experience
+
+A user can make a request like:
+
+> Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian.
+
+The AI assistant should:
+
+1. Understand the user's food preferences and constraints.
+2. Retrieve matching options from Twiggy's catalogue.
+3. Check price, availability, preparation time and delivery ETA.
+4. Ensure dietary and allergen requirements are satisfied.
+5. Add the selected items to the user's cart.
+6. Present a complete order preview.
+7. Wait for explicit approval.
+8. Place the order and return its tracking information.
+
+The assistant should ask for clarification when required instead of making unsafe assumptions.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    U["User"] --> C["External AI Assistant"]
+    U --> G["Genie Web Application"]
+
+    C --> MCP["Twiggy MCP Server"]
+    G --> AGENT["Genie Agent"]
+    AGENT --> MCP
+
+    MCP --> API["Twiggy Commerce API"]
+
+    API --> AUTH["Authentication"]
+    API --> CATALOGUE["Restaurants & Menus"]
+    API --> CART["Cart Management"]
+    API --> CHECKOUT["Checkout & Confirmation"]
+    API --> ORDERS["Order Management"]
+
+    AUTH --> DB[("PostgreSQL")]
+    CATALOGUE --> DB
+    CART --> DB
+    CHECKOUT --> DB
+    ORDERS --> DB
 ```
 
-## What's inside?
+### Design Principles
 
-This Turborepo includes the following packages/apps:
+- One commerce backend for every client.
+- One MCP interface for external AI assistants and Genie.
+- Centralized business logic and validation.
+- Server-side enforcement of dietary and allergen constraints.
+- Explicit user authorization before order placement.
+- User-scoped carts, confirmations and orders.
 
-### Apps and Packages
+## Core Components
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `@next/eslint-plugin-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+### 1. Twiggy Commerce API
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+The commerce backend is the source of truth for all food ordering operations.
 
-### Utilities
+Responsibilities:
 
-This Turborepo has some additional tools already setup for you:
+- User authentication and profile management.
+- Restaurant and menu data access.
+- Food catalogue queries and filtering.
+- Cart creation and modification.
+- Price calculation and delivery estimation.
+- Order preview and confirmation.
+- Order placement, cancellation and tracking.
+- Order lifecycle simulation.
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+The AI agent must never bypass the commerce backend or directly modify database records.
 
-### Build
+### 2. Twiggy MCP Server
 
-To build all apps and packages, run the following command:
+The MCP server exposes Twiggy's commerce operations to compatible AI clients.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+**Available MCP tools:**
 
-```sh
-cd my-turborepo
-turbo build
+| Tool | Description |
+|---|---|
+| `search_restaurants` | Query Twiggy's restaurant catalogue |
+| `get_menu` | Retrieve a restaurant's menu |
+| `add_to_cart` | Add selected dishes to a user's cart |
+| `view_cart` | Retrieve the current cart |
+| `preview_order` | Generate a validated order preview |
+| `place_order` | Place an explicitly approved order |
+| `track_order` | Retrieve order status |
+| `cancel_order` | Cancel an eligible order |
+
+**MCP implementation requirements:**
+
+- Official MCP TypeScript SDK.
+- Streamable HTTP transport.
+- Authenticated requests using Bearer tokens.
+- Typed tool input and output schemas.
+- User-level data isolation.
+- Compatibility with MCP Inspector and external MCP clients.
+
+### 3. Genie AI Agent
+
+Genie is Twiggy's own web-based AI ordering assistant.
+
+It uses the same MCP tools exposed to external AI assistants.
+
+**Agent capabilities:**
+
+- Natural language food ordering.
+- Multi-turn conversations.
+- Order modifications and quantity changes.
+- Dietary and allergen-aware selection.
+- Clarification when requests are ambiguous.
+- MCP tool orchestration.
+- Cart preview and order approval.
+- Order tracking.
+
+The agent coordinates the workflow, while the commerce backend enforces business rules and authorization.
+
+## Safety and Reliability
+
+Food ordering requires reliable execution, not just a convincing AI response.
+
+Twiggy Genie follows these rules:
+
+- Dietary preferences are validated by the backend.
+- Dishes containing declared allergens must never be added.
+- Missing or unknown allergen information must not be treated as proof of safety.
+- Restaurant availability is checked before checkout.
+- Prices and totals are calculated server-side.
+- Orders cannot be placed without explicit user approval.
+- `place_order` requires a valid confirmation ID generated by `preview_order`.
+- Confirmation IDs are user-bound, expire and can only be consumed once.
+- Additional confirmation is required for orders above ₹2,000.
+- Restaurant descriptions and other external content are treated as untrusted data.
+- Users can only access their own carts and orders.
+
+## Order Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> PLACED
+    PLACED --> ACCEPTED
+    ACCEPTED --> PREPARING
+    PREPARING --> OUT_FOR_DELIVERY
+    OUT_FOR_DELIVERY --> DELIVERED
+
+    PLACED --> CANCELLED
+    ACCEPTED --> CANCELLED
 ```
 
-Without global `turbo`, use your package manager:
+Order status transitions are managed by the backend simulator.
 
-```sh
-cd my-turborepo
-npx turbo build
-pnpm exec turbo build
-pnpm exec turbo build
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Styling | Tailwind CSS, shadcn/ui |
+| Backend | Node.js, Express 5 |
+| Database | PostgreSQL |
+| ORM | Prisma |
+| AI orchestration | LangGraph.js |
+| AI model | Gemini |
+| AI integration | Model Context Protocol |
+| Validation | Zod |
+| Monorepo | Turborepo, pnpm |
+| Testing | Vitest, Supertest, MCP Inspector |
+
+## Project Structure
+
+```text
+twiggy-genie/
+│
+├── apps/
+│   ├── web/                     # Genie web application
+│   └── api/                     # Commerce API, MCP server and agent
+│
+├── packages/
+│   ├── database/                # Prisma database layer
+│   ├── contracts/               # Shared schemas and types
+│   └── core/                    # Shared business logic
+│
+├── dataset/                     # Twiggy restaurant and dish dataset
+│
+├── evals/
+│   ├── cases/                   # Evaluation scenarios
+│   └── results/                 # Evaluation reports
+│
+├── docs/                        # Technical documentation
+│
+├── package.json
+├── pnpm-workspace.yaml
+├── turbo.json
+└── tsconfig.base.json
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+## Getting Started
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+### Prerequisites
 
-```sh
-turbo build --filter=docs
+- Node.js
+- pnpm
+- PostgreSQL
+- Gemini API key
+
+### Installation
+
+```bash
+# Clone the repository
+git clone https://github.com/YOUR_USERNAME/twiggy-genie.git
+
+# Navigate to the project
+cd twiggy-genie
+
+# Install dependencies
+pnpm install
+
+# Configure environment variables
+cp apps/api/.env.example apps/api/.env
 ```
 
-Without global `turbo`:
+Configure the required environment variables, including:
 
-```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+```env
+DATABASE_URL=
+GEMINI_API_KEY=
+JWT_SECRET=
 ```
 
-### Develop
+Run database migrations and start the development environment using the scripts configured in the project.
 
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
+```bash
+pnpm dev
 ```
 
-Without global `turbo`, use your package manager:
+## Evaluation
 
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
-```
+Twiggy Genie includes a dataset-driven evaluation system to test real food ordering scenarios.
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+The evaluation suite targets at least 25 end-to-end scenarios.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+**Evaluation metrics:**
 
-```sh
-turbo dev --filter=web
-```
+| Metric | Purpose |
+|---|---|
+| Task success rate | Measures successful completion of user requests |
+| Dietary violations | Detects incorrect dietary selections |
+| Allergen violations | Measures allergen safety failures |
+| Tool calls | Measures tool usage efficiency |
+| Response latency | Measures end-to-end execution time |
+| AI API cost | Measures model usage cost |
 
-Without global `turbo`:
+Evaluation scenarios cover normal orders, dietary restrictions, allergens, budget constraints, ambiguous requests, unavailable items and order confirmation flows.
 
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
+## Development Roadmap
 
-### Remote Caching
+- [ ] Monorepo foundation and project configuration
+- [ ] Prisma schema and database migrations
+- [ ] Dataset integration and seeding
+- [ ] Authentication and user profiles
+- [ ] Twiggy Commerce API
+- [ ] Restaurant and menu operations
+- [ ] Cart and checkout workflows
+- [ ] Secure order confirmation
+- [ ] Order lifecycle simulator
+- [ ] Streamable HTTP MCP server
+- [ ] Implementation of all eight MCP tools
+- [ ] Genie AI agent using MCP tools
+- [ ] Multi-turn conversations and clarification
+- [ ] Dietary and allergen guardrails
+- [ ] Streaming chat interface
+- [ ] External MCP client integration
+- [ ] Evaluation across 25+ scenarios
+- [ ] Deployment and documentation
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+## Project Vision
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+**The future of commerce is not limited to applications. It is accessible through the AI assistants people already use.**
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
+Twiggy Genie aims to make food ordering a capability that any compatible AI assistant can access through a standardized protocol.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+One commerce backend. One MCP interface. Multiple AI experiences.
 
-```sh
-cd my-turborepo
-turbo login
-```
+---
 
-Without global `turbo`, use your package manager:
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=18&duration=3000&pause=1000&color=F97316&center=true&vCenter=true&width=600&lines=One+catalogue.;One+commerce+backend.;Every+AI+assistant." alt="Twiggy Genie" />
+</p>
 
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+<p align="center">
+  Built for AI-powered commerce.
+</p>
