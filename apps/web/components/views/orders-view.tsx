@@ -23,7 +23,7 @@ export function OrdersView({ orders, onReorder, onNewChat }: OrdersViewProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
       >
-        <h1 className="text-[26px] font-semibold tracking-tight text-foreground">My Orders</h1>
+        <h1 className="font-serif text-[28px] font-semibold italic tracking-tight text-foreground">My Orders</h1>
         <p className="pt-1 text-[14px] text-muted-foreground">
           Your recent meals, ready to reorder in one tap.
         </p>

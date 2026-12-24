@@ -84,7 +84,7 @@ export function Composer({ onSend, disabled = false }: ComposerProps) {
           className={cn(
             "flex size-10 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-95 cursor-pointer",
             canSend
-              ? "bg-accent text-white shadow-[0_4px_14px_rgba(244,119,69,0.35)] hover:bg-accent-dark"
+              ? "bg-accent text-white shadow-[0_4px_14px_rgba(0,145,255,0.35)] hover:bg-accent-dark"
               : "cursor-not-allowed bg-muted text-muted-foreground/60",
           )}
         >

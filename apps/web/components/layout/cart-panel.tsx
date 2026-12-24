@@ -27,6 +27,7 @@ import { useApp } from "@/lib/store/app-context";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { PixelStrip } from "@/components/landing/pixel-field";
 
 interface CartPanelProps {
   restaurants: Restaurant[];
@@ -60,7 +61,7 @@ export function CartPanel({
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between px-5 pt-5">
         <div>
-          <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
+          <h2 className="font-serif text-[20px] font-semibold italic tracking-tight text-foreground">
             Your cart
           </h2>
           <p className="text-[12px] text-muted-foreground">
@@ -316,6 +317,8 @@ export function CartPanel({
       {lines.length > 0 && compact ? (
         <span className="hidden" />
       ) : null}
+
+      <PixelStrip className="h-10 shrink-0" />
     </div>
   );
 }

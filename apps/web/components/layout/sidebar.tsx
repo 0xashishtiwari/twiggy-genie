@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { Conversation } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { PixelStrip } from "@/components/landing/pixel-field";
 
 export type DashboardView = "chat" | "orders" | "settings";
 
@@ -32,11 +33,11 @@ export function BrandMark() {
   return (
     <Link href="/" className="flex items-center gap-2.5" aria-label="Twiggy Genie home">
       <span className="sr-only">Twiggy Genie</span>
-      <span className="flex size-9 items-center justify-center rounded-[13px] bg-accent text-white shadow-[0_4px_14px_rgba(244,119,69,0.35)]">
+      <span className="flex size-9 items-center justify-center rounded-[13px] bg-neutral-950 text-white shadow-[0_4px_14px_rgba(0,0,0,0.2)]">
         <Sparkles className="size-[18px]" aria-hidden />
       </span>
       <div className="leading-tight">
-        <p className="text-[16px] font-semibold tracking-tight text-foreground">
+        <p className="font-serif text-[19px] font-semibold italic tracking-tight text-foreground">
           Twiggy Genie
         </p>
         <p className="text-[11px] text-muted-foreground">AI food assistant</p>
@@ -94,7 +95,7 @@ export function SidebarContent({
           type="button"
           whileTap={{ scale: 0.98 }}
           onClick={onNewChat}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[14px] font-medium text-white shadow-[0_6px_20px_rgba(244,119,69,0.3)] transition hover:bg-accent-dark cursor-pointer"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-neutral-950 text-[14px] font-medium text-white shadow-[0_6px_20px_rgba(0,0,0,0.18)] transition hover:bg-neutral-800 cursor-pointer"
         >
           <Plus className="size-4" />
           New Chat
@@ -154,6 +155,8 @@ export function SidebarContent({
           )}
         </ul>
       </div>
+
+      <PixelStrip className="h-12 shrink-0" />
 
       <div className="p-4 pt-3">
         <div className="flex items-center gap-1">

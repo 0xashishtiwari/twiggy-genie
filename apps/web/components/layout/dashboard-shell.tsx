@@ -212,7 +212,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     conversations: chat.conversations,
     activeConversationId: chat.activeConversationId,
     view,
-    userName: app.user.name,
+    userName: auth.user?.user.name ?? app.user.name,
     userEmail: app.user.email,
     onNewChat: handleNewChat,
     onSelectConversation: handleSelectConversation,
@@ -236,7 +236,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       restaurants,
       dishes,
       isLoadingData,
-      userName: app.user.name,
+      userName: auth.user?.user.name ?? app.user.name,
       selectedRestaurantId: app.selectedRestaurantId,
       cartQuantityByDishId,
       handleAddDish,
@@ -253,6 +253,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       dishes,
       isLoadingData,
       app.user.name,
+      auth.user?.user.name,
       app.selectedRestaurantId,
       cartQuantityByDishId,
       handleAddDish,
@@ -289,7 +290,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             <Menu className="size-[18px]" />
           </button>
           <div className="flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-[11px] bg-accent text-white shadow-[0_4px_12px_rgba(244,119,69,0.35)]">
+            <span className="flex size-8 items-center justify-center rounded-[11px] bg-neutral-950 text-white shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
               <Sparkles className="size-4" aria-hidden />
             </span>
             <span className="text-[15px] font-semibold tracking-tight text-foreground">

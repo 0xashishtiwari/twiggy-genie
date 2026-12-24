@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles } from "lucide-react";
-import { PixelStrip } from "@/components/landing/hero";
+import { PixelStrip } from "@/components/landing/pixel-field";
 
 export function AuthPageShell({ children }: { children: ReactNode }) {
   return (

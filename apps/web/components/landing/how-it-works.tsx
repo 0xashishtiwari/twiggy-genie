@@ -79,7 +79,7 @@ export function HowItWorks() {
                   <p className="max-w-[440px] pt-4 text-[16px] leading-relaxed text-neutral-600">
                     {step.copy}
                   </p>
-                  <p className="mt-6 max-w-[440px] border-l-2 border-[#F47745] pl-4 text-[15px] leading-relaxed text-neutral-700">
+                  <p className="mt-6 max-w-[440px] border-l-2 border-[#0091FF] pl-4 text-[15px] leading-relaxed text-neutral-700">
                     {step.example}
                   </p>
                 </div>

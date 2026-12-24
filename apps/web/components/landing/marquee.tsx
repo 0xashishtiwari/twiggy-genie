@@ -25,7 +25,7 @@ export function Marquee() {
                 <span className="whitespace-nowrap px-6 font-serif text-xl italic text-neutral-800 sm:text-2xl">
                   {item}
                 </span>
-                <Sparkle className="size-4 shrink-0 text-[#F47745]" aria-hidden />
+                <Sparkle className="size-4 shrink-0 text-[#0091FF]" aria-hidden />
               </span>
             ))}
           </div>

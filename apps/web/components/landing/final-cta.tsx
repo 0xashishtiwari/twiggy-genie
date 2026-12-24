@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { Reveal } from "./reveal";
-import { PixelStrip } from "./hero";
+import { PixelStrip } from "./pixel-field";
 
 export function FinalCta() {
   return (

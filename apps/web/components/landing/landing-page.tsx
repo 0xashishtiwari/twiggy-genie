@@ -25,7 +25,7 @@ export function LandingPage() {
         <motion.div
           aria-hidden
           style={{ scaleX: progressScaleX }}
-          className="fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-[#F47745]"
+          className="fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-[#0091FF]"
         />
         <Navbar />
         <main>

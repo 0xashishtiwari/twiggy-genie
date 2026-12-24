@@ -99,7 +99,7 @@ export function ChatArea({
                 <span className="flex size-14 items-center justify-center rounded-[20px] bg-accent-soft text-accent-dark shadow-soft">
                   <Sparkles className="size-6" aria-hidden />
                 </span>
-                <h1 className="pt-5 text-[26px] font-semibold leading-snug tracking-tight text-foreground sm:text-[30px]">
+                <h1 className="pt-5 font-serif text-[28px] font-semibold italic leading-snug tracking-tight text-foreground sm:text-[34px]">
                   {greetingByTime()}, {firstName}
                 </h1>
                 <p className="max-w-[420px] pt-2 text-[15px] leading-relaxed text-muted-foreground">

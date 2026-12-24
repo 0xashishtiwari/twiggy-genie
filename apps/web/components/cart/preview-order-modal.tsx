@@ -123,7 +123,7 @@ export function PreviewOrderModal({
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-[20px] font-semibold tracking-tight text-foreground">
+                <h2 className="font-serif text-[24px] font-semibold italic tracking-tight text-foreground">
                   Preview your order
                 </h2>
                 <p className="pt-0.5 text-[13px] text-muted-foreground">

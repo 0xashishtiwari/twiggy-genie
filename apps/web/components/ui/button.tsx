@@ -8,7 +8,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-accent text-white shadow-[0_4px_16px_rgba(244,119,69,0.28)] hover:bg-accent-dark",
+          "bg-neutral-950 text-white shadow-[0_4px_16px_rgba(0,0,0,0.18)] hover:bg-neutral-800",
         dark: "bg-foreground text-white hover:bg-foreground/90",
         soft: "bg-accent-soft text-accent-dark hover:bg-accent-soft/70",
         muted: "bg-muted text-foreground hover:bg-muted-dark/70",

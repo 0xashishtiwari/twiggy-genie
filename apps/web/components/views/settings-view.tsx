@@ -10,6 +10,7 @@ import { Bell, Check, Leaf, LogOut, Save } from "lucide-react";
 import type { UserProfile } from "@/lib/types";
 import { useApp } from "@/lib/store/app-context";
 import { useAuth } from "@/lib/store/auth-context";
+import { apiClient } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -75,7 +76,13 @@ export function SettingsView() {
     formState: { errors },
   } = useForm<SettingsValues>({
     resolver: zodResolver(settingsSchema),
-    defaultValues: app.user,
+    defaultValues: {
+      ...app.user,
+      name: auth.user?.user.name ?? app.user.name,
+      email: auth.user?.user.email ?? app.user.email,
+      address: auth.user?.profile.deliveryAddress ?? app.user.address,
+      vegOnly: auth.user ? auth.user.profile.diet === "veg" : app.user.vegOnly,
+    },
   });
 
   const vegOnly = watch("vegOnly");
@@ -85,6 +92,17 @@ export function SettingsView() {
   const onSubmit = handleSubmit((values) => {
     const next: UserProfile = values;
     app.updateUser(next);
+    // Best-effort sync to the backend profile. The local app state
+    // stays the source of truth for settings the API does not cover
+    // yet (phone, spice preference, notifications), so failures here
+    // never block the UI.
+    void apiClient
+      .patch("/users/me", {
+        name: values.name,
+        deliveryAddress: values.address,
+        diet: values.vegOnly ? "veg" : undefined,
+      })
+      .catch(() => undefined);
     setSaved(true);
     setTimeout(() => setSaved(false), 2200);
   });
@@ -106,7 +124,7 @@ export function SettingsView() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
       >
-        <h1 className="text-[26px] font-semibold tracking-tight text-foreground">Settings</h1>
+        <h1 className="font-serif text-[28px] font-semibold italic tracking-tight text-foreground">Settings</h1>
         <p className="pt-1 text-[14px] text-muted-foreground">
           Saved preferences apply to every order.
         </p>

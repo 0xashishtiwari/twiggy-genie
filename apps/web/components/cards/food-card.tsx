@@ -135,7 +135,7 @@ export function FoodCard({
                 "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-all duration-200 active:scale-95 cursor-pointer",
                 justAdded
                   ? "bg-[#1a7a34] text-white"
-                  : "bg-accent text-white shadow-[0_4px_14px_rgba(244,119,69,0.3)] hover:bg-accent-dark",
+                  : "bg-accent text-white shadow-[0_4px_14px_rgba(0,145,255,0.3)] hover:bg-accent-dark",
               )}
             >
               {justAdded ? <Check className="size-4" /> : <Plus className="size-4" />}
