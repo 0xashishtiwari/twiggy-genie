@@ -30,9 +30,6 @@ export function Navbar() {
               <span className="flex size-9 items-center justify-center rounded-full bg-neutral-950 text-white">
                 <Sparkles className="size-4" aria-hidden />
               </span>
-              <span className="hidden text-[15px] font-semibold tracking-tight text-neutral-950 lg:block">
-                Twiggy Genie
-              </span>
             </Link>
 
             <ul className="hidden items-center md:flex">
@@ -96,12 +93,6 @@ export function Navbar() {
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2">
-          <Link
-            href="/chat"
-            className="hidden rounded-full bg-white px-4.5 py-2.5 text-[14px] font-medium text-neutral-900 shadow-[0_12px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/5 transition hover:bg-neutral-50 sm:block"
-          >
-            Login
-          </Link>
           <Link
             href="/chat"
             className="rounded-full bg-neutral-950 px-4.5 py-2.5 text-[14px] font-medium text-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] transition hover:bg-neutral-800 active:scale-[0.98] sm:px-5"

@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/store/auth-context";
 export function AuthLoadingScreen({ label = "Checking your session" }: { label?: string }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-white px-5">
-      <span className="flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white">
+      <span className="flex size-12 animate-pulse items-center justify-center rounded-full bg-neutral-950 text-white">
         <Sparkles className="size-5" aria-hidden />
       </span>
       <p className="flex items-center gap-2 pt-5 text-[14px] text-neutral-500">

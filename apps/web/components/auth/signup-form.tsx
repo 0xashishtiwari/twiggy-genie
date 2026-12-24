@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { motion, useReducedMotion } from "framer-motion";
 import { Check, Loader2 } from "lucide-react";
 import { signupSchema, type SignupValues } from "@/lib/auth-schemas";
 import { getApiErrorMessage } from "@/lib/api/auth";
@@ -22,6 +23,7 @@ export function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = safeNext(searchParams.get("next"));
+  const reduceMotion = useReducedMotion();
   const [formError, setFormError] = useState<string | null>(null);
   const [created, setCreated] = useState(false);
 
@@ -63,7 +65,12 @@ export function SignupForm() {
 
   if (created) {
     return (
-      <div className="w-full max-w-[420px] text-center">
+      <motion.div
+        initial={reduceMotion ? undefined : { opacity: 0, scale: 0.92 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ type: "spring", stiffness: 260, damping: 20 }}
+        className="w-full max-w-[420px] text-center"
+      >
         <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#eaf5ec] text-[#1a7a34]">
           <Check className="size-6" aria-hidden />
         </span>
@@ -74,21 +81,38 @@ export function SignupForm() {
           <Loader2 className="size-4 animate-spin" aria-hidden />
           Logging you in…
         </p>
-      </div>
+      </motion.div>
     );
   }
 
   return (
     <div className="w-full max-w-[420px]">
-      <h1 className="font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] text-neutral-950">
+      <motion.h1
+        initial={reduceMotion ? undefined : { opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        className="font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] text-neutral-950"
+      >
         Create your account.
-      </h1>
-      <p className="pt-4 text-[16px] leading-relaxed text-neutral-600">
+      </motion.h1>
+      <motion.p
+        initial={reduceMotion ? undefined : { opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+        className="pt-4 text-[16px] leading-relaxed text-neutral-600"
+      >
         Save your diet, allergens and budget once. Genie applies them to
         every order, through any assistant.
-      </p>
+      </motion.p>
 
-      <form onSubmit={onSubmit} noValidate className="pt-9">
+      <motion.form
+        onSubmit={onSubmit}
+        noValidate
+        initial={reduceMotion ? undefined : { opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        className="pt-9"
+      >
         <div className="space-y-5">
           <TextField
             id="name"
@@ -127,16 +151,21 @@ export function SignupForm() {
         </div>
 
         {formError ? (
-          <p
+          <motion.p
+            key={formError}
             role="alert"
+            initial={reduceMotion ? undefined : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             className="mt-6 rounded-2xl bg-[#fdf0ef] px-4 py-3 text-[13.5px] leading-relaxed text-[#b3261e]"
           >
             {formError}
-          </p>
+          </motion.p>
         ) : null}
 
-        <button
+        <motion.button
           type="submit"
+          whileTap={reduceMotion ? undefined : { scale: 0.98 }}
           disabled={submitting}
           className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-neutral-950 text-[15px] font-medium text-white transition hover:bg-neutral-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
         >
@@ -148,8 +177,8 @@ export function SignupForm() {
           ) : (
             "Sign up"
           )}
-        </button>
-      </form>
+        </motion.button>
+      </motion.form>
 
       <p className="pt-7 text-center text-[14px] text-neutral-600">
         Already have an account?{" "}
