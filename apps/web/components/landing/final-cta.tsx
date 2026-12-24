@@ -1,4 +1,6 @@
-import Link from "next/link";
+"use client";
+
+import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { Reveal } from "./reveal";
 import { PixelStrip } from "./hero";
@@ -16,19 +18,25 @@ export function FinalCta() {
           and waits for your confirmation.
         </p>
         <div className="flex items-center justify-center gap-2.5 pt-9">
-          <Link
+          <motion.a
             href="/chat"
-            className="inline-flex h-12 items-center rounded-full bg-neutral-950 px-6 text-[15px] font-medium text-white transition hover:bg-neutral-800 active:scale-[0.98]"
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 400, damping: 22 }}
+            className="inline-flex h-12 items-center rounded-full bg-neutral-950 px-6 text-[15px] font-medium text-white transition-colors hover:bg-neutral-800"
           >
             Start ordering
-          </Link>
-          <Link
+          </motion.a>
+          <motion.a
             href="/chat"
             aria-label="Open Twiggy Genie"
-            className="flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white transition hover:bg-neutral-800 active:scale-[0.95]"
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 400, damping: 22 }}
+            className="flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white transition-colors hover:bg-neutral-800"
           >
             <ArrowUpRight className="size-5" />
-          </Link>
+          </motion.a>
         </div>
         <p className="pt-6 text-[12.5px] text-neutral-500">
           Free to try. Orders go through only when you confirm.

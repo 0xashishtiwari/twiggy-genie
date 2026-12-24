@@ -17,7 +17,7 @@ export function Marquee() {
       aria-hidden
       className="overflow-hidden border-y border-neutral-950/10 bg-white py-4"
     >
-      <div className="marquee-track items-center">
+      <div className="marquee-track items-center hover:[animation-play-state:paused]">
         {[0, 1].map((copy) => (
           <div key={copy} className="flex shrink-0 items-center">
             {ITEMS.map((item) => (

@@ -24,13 +24,21 @@ function TicketRow({
   label,
   value,
   strong = false,
+  delay = 0,
 }: {
   label: string;
   value: string;
   strong?: boolean;
+  delay?: number;
 }) {
   return (
-    <div className="flex items-baseline font-mono text-[13px] uppercase tracking-wide">
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] }}
+      className="flex items-baseline font-mono text-[13px] uppercase tracking-wide"
+    >
       <span className={strong ? "font-bold text-neutral-950" : "text-neutral-700"}>
         {label}
       </span>
@@ -41,7 +49,7 @@ function TicketRow({
       <span className={strong ? "font-bold text-neutral-950" : "text-neutral-700"}>
         {value}
       </span>
-    </div>
+    </motion.div>
   );
 }
 
@@ -102,16 +110,16 @@ export function ProductPreview() {
               </p>
 
               <div className="mt-6 space-y-2.5 border-t-2 border-dashed border-neutral-950/20 pt-5">
-                <TicketRow label="Paneer Butter Masala × 1" value="₹279" />
-                <TicketRow label="Garlic Naan × 2" value="₹158" />
-                <TicketRow label="Gulab Jamun × 1" value="₹129" />
+                <TicketRow label="Paneer Butter Masala × 1" value="₹279" delay={0.05} />
+                <TicketRow label="Garlic Naan × 2" value="₹158" delay={0.12} />
+                <TicketRow label="Gulab Jamun × 1" value="₹129" delay={0.19} />
               </div>
 
               <div className="mt-5 space-y-2.5 border-t-2 border-dashed border-neutral-950/20 pt-5">
-                <TicketRow label="Subtotal" value="₹566" />
-                <TicketRow label="Delivery" value="Free" />
+                <TicketRow label="Subtotal" value="₹566" delay={0.3} />
+                <TicketRow label="Delivery" value="Free" delay={0.36} />
                 <div className="pt-1">
-                  <TicketRow label="Total" value="₹566" strong />
+                  <TicketRow label="Total" value="₹566" strong delay={0.42} />
                 </div>
               </div>
 

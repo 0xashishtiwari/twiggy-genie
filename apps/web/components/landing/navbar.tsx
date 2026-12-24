@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValueEvent,
+  useScroll,
+} from "framer-motion";
 import { ArrowUpRight, Menu, Sparkles, X } from "lucide-react";
 
 const LINKS = [
@@ -13,9 +18,22 @@ const LINKS = [
 
 export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const { scrollY } = useScroll();
+
+  // Slide the floating pill nav away on scroll down, bring it back
+  // on scroll up so it never covers content while reading.
+  useMotionValueEvent(scrollY, "change", (y) => {
+    const previous = scrollY.getPrevious() ?? 0;
+    setHidden(y > previous && y > 160);
+  });
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
+    <motion.header
+      animate={{ y: hidden && !menuOpen ? "-130%" : "0%" }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4"
+    >
       <div className="mx-auto flex w-full max-w-[1440px] items-start justify-between gap-3">
         <div className="pointer-events-auto relative">
           <nav
@@ -108,6 +126,6 @@ export function Navbar() {
           </Link>
         </div>
       </div>
-    </header>
+    </motion.header>
   );
 }
