@@ -1,175 +1,191 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
-import { VegDot } from "@/components/ui/badge";
-
-const LANDSCAPE =
-  "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1200&q=80";
-const BIRYANI =
-  "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=900&q=80";
-const PANEER =
-  "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=900&q=80";
-const SALAD =
-  "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=600&q=80";
-const DESSERT =
-  "https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=600&q=80";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
-const SHORTLIST = [
-  {
-    name: "Paneer Butter Masala",
-    meta: "Spice Route · ₹279",
-    vegetarian: true,
-    image: PANEER,
-  },
-  {
-    name: "Rainbow Buddha Bowl",
-    meta: "Green Bowl · ₹299",
-    vegetarian: true,
-    image: SALAD,
-  },
-  {
-    name: "Gulab Jamun, Pair of 4",
-    meta: "Spice Route · ₹129",
-    vegetarian: true,
-    image: DESSERT,
-  },
+const PIXEL_COLORS = [
+  "#FF5A26",
+  "#FF7A3D",
+  "#FF9E66",
+  "#FFB547",
+  "#FFD9B8",
+  "#F47745",
+  "#E85D1F",
+  "#FFE8D6",
 ];
 
-function ArchImage({
-  src,
-  alt,
-  className = "",
-}: {
-  src: string;
-  alt: string;
-  className?: string;
-}) {
+interface PixelBlock {
+  left: string;
+  top: string;
+  width: number;
+  height: number;
+  background: string;
+  opacity: number;
+}
+
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makePixels(seed: number, count: number, band: "top" | "bottom" | "left" | "right" | "all"): PixelBlock[] {
+  const rand = mulberry32(seed);
+  const blocks: PixelBlock[] = [];
+  for (let i = 0; i < count; i++) {
+    const color = PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "#FF7A3D";
+    const small = rand() > 0.78;
+    let left = 0;
+    let top = 0;
+    let width = small ? 5 + rand() * 8 : 16 + rand() * 84;
+    let height = small ? 5 + rand() * 8 : 10 + rand() * 30;
+
+    if (band === "top") {
+      left = rand() * 100;
+      top = rand() * 15;
+    } else if (band === "bottom") {
+      left = rand() * 100;
+      top = 84 + rand() * 16;
+    } else if (band === "left") {
+      left = rand() * 9;
+      top = 12 + rand() * 76;
+      width = small ? width : 10 + rand() * 30;
+      height = small ? height : 16 + rand() * 68;
+    } else if (band === "right") {
+      left = 91 + rand() * 9;
+      top = 12 + rand() * 76;
+      width = small ? width : 10 + rand() * 30;
+      height = small ? height : 16 + rand() * 68;
+    } else {
+      left = rand() * 100;
+      top = rand() * 100;
+    }
+
+    blocks.push({
+      left: `${left}%`,
+      top: `${top}%`,
+      width: Math.round(width),
+      height: Math.round(height),
+      background: color,
+      opacity: small ? 0.55 + rand() * 0.3 : 0.75 + rand() * 0.25,
+    });
+  }
+  return blocks;
+}
+
+const FRAME_PIXELS: PixelBlock[] = [
+  ...makePixels(11, 54, "top"),
+  ...makePixels(23, 54, "bottom"),
+  ...makePixels(37, 30, "left"),
+  ...makePixels(53, 30, "right"),
+];
+
+const STRIP_PIXELS: PixelBlock[] = makePixels(97, 90, "all");
+
+export function PixelStrip({ className = "" }: { className?: string }) {
   return (
-    <div
-      className={`relative overflow-hidden rounded-b-[24px] rounded-t-[999px] bg-stone-soft ${className}`}
-    >
-      <Image src={src} alt={alt} fill sizes="(max-width: 768px) 50vw, 360px" className="object-cover" />
+    <div aria-hidden className={`relative overflow-hidden ${className}`}>
+      {STRIP_PIXELS.map((block, i) => (
+        <span
+          key={i}
+          className="absolute rounded-[2px]"
+          style={{
+            left: block.left,
+            top: block.top,
+            width: block.width,
+            height: block.height,
+            background: block.background,
+            opacity: block.opacity,
+          }}
+        />
+      ))}
     </div>
   );
 }
 
 export function Hero() {
   return (
-    <section id="top" className="bg-ivory text-forest">
-      <div className="mx-auto w-full max-w-[1280px] px-5 pb-24 pt-32 sm:px-8 sm:pt-40">
+    <section id="top" className="relative flex min-h-svh items-center justify-center overflow-hidden bg-white px-5 pb-24 pt-32 text-neutral-950">
+      <div aria-hidden className="absolute inset-0">
+        {FRAME_PIXELS.map((block, i) => (
+          <span
+            key={i}
+            className="absolute rounded-[2px]"
+            style={{
+              left: block.left,
+              top: block.top,
+              width: block.width,
+              height: block.height,
+              background: block.background,
+              opacity: block.opacity,
+            }}
+          />
+        ))}
+      </div>
+
+      <span
+        aria-hidden
+        className="absolute right-5 top-1/2 z-10 hidden -translate-y-1/2 text-[11px] font-semibold tracking-[0.18em] text-neutral-900 [writing-mode:vertical-rl] xl:block"
+      >
+        Food, by conversation
+      </span>
+
+      <div className="relative z-10 mx-auto w-full max-w-[980px] text-center">
+        <motion.h1
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.35, ease }}
+          className="font-serif text-[17vw] italic leading-[0.98] tracking-[-0.015em] sm:text-7xl lg:text-[104px]"
+        >
+          Good food,
+          <br />
+          ordered by talking
+        </motion.h1>
+
+        <motion.p
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.55, ease }}
+          className="mx-auto max-w-[520px] pt-7 text-[16px] leading-relaxed text-neutral-700 sm:text-[17px]"
+        >
+          Twiggy Genie finds restaurants, reads menus and builds your cart
+          from a single sentence, so dinner is decided before you open five
+          other apps.
+        </motion.p>
+
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.1, ease }}
-          className="mx-auto max-w-[920px] text-center"
+          transition={{ duration: 0.6, delay: 0.7, ease }}
+          className="flex flex-wrap items-center justify-center gap-2.5 pt-9"
         >
-          <h1 className="text-[46px] font-medium leading-[1.04] tracking-[-0.02em] sm:text-7xl lg:text-[84px]">
-            Good food starts with a{" "}
-            <em className="font-light italic">conversation.</em>
-          </h1>
-          <p className="mx-auto max-w-[520px] pt-6 text-[17px] leading-relaxed text-forest/65">
-            Discover restaurants, find dishes you love and order naturally
-            with your personal AI food companion.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-8">
-            <Link
-              href="/app"
-              className="group inline-flex h-12 items-center gap-2 rounded-full bg-forest px-6 text-[15px] font-medium text-ivory transition hover:bg-forest/90 active:scale-[0.98]"
-            >
-              Meet your Genie
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-            <Link
-              href="#how"
-              className="inline-flex h-12 items-center rounded-full border border-forest/25 px-6 text-[15px] font-medium text-forest transition hover:border-forest/45 active:scale-[0.98]"
-            >
-              Explore how it works
-            </Link>
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.3, ease }}
-          className="mx-auto grid max-w-[1020px] grid-cols-2 items-start gap-3 pt-14 sm:gap-5 lg:grid-cols-3 lg:gap-6"
-        >
-          <div className="order-1 col-span-2 mx-auto w-full max-w-[300px] sm:max-w-[380px] lg:order-2 lg:col-span-1">
-            <ArchImage
-              src={LANDSCAPE}
-              alt="Soft morning light over rolling green hills"
-              className="aspect-[3/4]"
-            />
-          </div>
-          <div className="order-2 lg:order-1 lg:mt-28">
-            <ArchImage
-              src={BIRYANI}
-              alt="Hyderabadi chicken biryani"
-              className="aspect-[4/5]"
-            />
-          </div>
-          <div className="order-3 lg:mt-14">
-            <ArchImage
-              src={PANEER}
-              alt="Paneer butter masala in a copper bowl"
-              className="aspect-[4/5]"
-            />
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, delay: 0.5, ease }}
-          className="mx-auto max-w-[740px] pt-14"
-        >
-          <div className="flex items-baseline gap-4 sm:gap-6">
-            <span className="w-14 shrink-0 text-[13px] text-forest/50">You</span>
-            <p className="text-[20px] leading-snug sm:text-[26px]">
-              Find something delicious under ₹300.
-            </p>
-          </div>
-          <div className="flex items-baseline gap-4 pt-4 sm:gap-6">
-            <span className="w-14 shrink-0 text-[13px] font-medium text-forest/70">
-              Genie
-            </span>
-            <p className="text-[20px] leading-snug text-forest/75 sm:text-[26px]">
-              Three options in budget. Paneer butter masala, rated 4.8, is the
-              strongest match.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3 pt-8 sm:gap-4">
-            {SHORTLIST.map((dish) => (
-              <div key={dish.name}>
-                <div className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-stone-soft">
-                  <Image
-                    src={dish.image}
-                    alt={dish.name}
-                    fill
-                    sizes="(max-width: 768px) 33vw, 240px"
-                    className="object-cover"
-                  />
-                </div>
-                <div className="flex items-start gap-1.5 pt-2.5">
-                  <p className="min-w-0 truncate text-[12.5px] font-medium leading-tight sm:text-[13.5px]">
-                    {dish.name}
-                  </p>
-                  <span className="mt-0.5 shrink-0">
-                    <VegDot vegetarian={dish.vegetarian} />
-                  </span>
-                </div>
-                <p className="pt-0.5 text-[11.5px] text-forest/55 sm:text-[12.5px]">
-                  {dish.meta}
-                </p>
-              </div>
-            ))}
-          </div>
+          <Link
+            href="/app"
+            className="inline-flex h-12 items-center rounded-full bg-neutral-950 px-6 text-[15px] font-medium text-white transition hover:bg-neutral-800 active:scale-[0.98]"
+          >
+            Meet your Genie
+          </Link>
+          <Link
+            href="/app"
+            aria-label="Open Twiggy Genie"
+            className="flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white transition hover:bg-neutral-800 active:scale-[0.95]"
+          >
+            <ArrowUpRight className="size-5" />
+          </Link>
+          <Link
+            href="#how"
+            className="ml-2 inline-flex items-center gap-1.5 text-[14px] font-medium text-neutral-800 underline decoration-neutral-300 underline-offset-4 transition hover:decoration-neutral-900"
+          >
+            See how it works
+            <ArrowDown className="size-4" />
+          </Link>
         </motion.div>
       </div>
     </section>

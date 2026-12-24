@@ -28,14 +28,14 @@ function TicketRow({
 }) {
   return (
     <div className="flex items-baseline font-mono text-[13px] uppercase tracking-wide">
-      <span className={strong ? "font-bold text-forest" : "text-forest/75"}>
+      <span className={strong ? "font-bold text-neutral-950" : "text-neutral-700"}>
         {label}
       </span>
       <span
         aria-hidden
-        className="mx-2.5 flex-1 -translate-y-0.5 border-b-2 border-dotted border-forest/30"
+        className="mx-2.5 flex-1 -translate-y-0.5 border-b-2 border-dotted border-neutral-950/30"
       />
-      <span className={strong ? "font-bold text-forest" : "text-forest/75"}>
+      <span className={strong ? "font-bold text-neutral-950" : "text-neutral-700"}>
         {value}
       </span>
     </div>
@@ -44,27 +44,27 @@ function TicketRow({
 
 export function ProductPreview() {
   return (
-    <section id="discover" className="bg-forest py-24 text-ivory sm:py-32">
+    <section id="discover" className="bg-neutral-950 py-24 text-white sm:py-32">
       <div className="mx-auto grid w-full max-w-[1280px] items-center gap-14 px-5 sm:px-8 lg:grid-cols-2 lg:gap-20">
         <Reveal>
-          <h2 className="max-w-[480px] text-4xl font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl">
+          <h2 className="max-w-[480px] font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] sm:text-6xl">
             Review it like a receipt.
           </h2>
-          <p className="max-w-[460px] pt-5 text-[17px] leading-relaxed text-ivory/65">
+          <p className="max-w-[460px] pt-5 text-[17px] leading-relaxed text-white/65">
             Every order builds into a simple ticket before it goes anywhere.
             Read it, change it, or confirm it. That choice stays yours.
           </p>
 
-          <div className="mt-10 border-t border-ivory/15">
+          <div className="mt-10 border-t border-white/15">
             {POINTS.map((point) => (
               <div
                 key={point.title}
-                className="grid gap-1 border-b border-ivory/15 py-5 sm:grid-cols-[150px_1fr] sm:gap-6"
+                className="grid gap-1 border-b border-white/15 py-5 sm:grid-cols-[150px_1fr] sm:gap-6"
               >
-                <h3 className="text-[15px] font-semibold text-ivory">
+                <h3 className="text-[15px] font-semibold text-white">
                   {point.title}
                 </h3>
-                <p className="max-w-[420px] text-[14.5px] leading-relaxed text-ivory/60">
+                <p className="max-w-[420px] text-[14.5px] leading-relaxed text-white/60">
                   {point.copy}
                 </p>
               </div>
@@ -73,7 +73,7 @@ export function ProductPreview() {
 
           <Link
             href="/app"
-            className="group mt-9 inline-flex h-12 items-center gap-2 rounded-full bg-ivory px-6 text-[15px] font-medium text-forest transition hover:bg-white active:scale-[0.98]"
+            className="group mt-9 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-medium text-neutral-950 transition hover:bg-neutral-200 active:scale-[0.98]"
           >
             Try the live preview
             <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
@@ -82,21 +82,21 @@ export function ProductPreview() {
 
         <Reveal delay={0.1}>
           <div className="mx-auto w-full max-w-[440px]">
-            <div className="rounded-t-[8px] bg-white px-7 pb-2 pt-7 text-forest">
+            <div className="rounded-t-[8px] bg-white px-7 pb-2 pt-7 text-neutral-950">
               <p className="text-center font-mono text-[15px] font-bold uppercase tracking-[0.18em]">
                 Twiggy Genie
               </p>
-              <p className="pt-1.5 text-center font-mono text-[11px] uppercase tracking-widest text-forest/50">
+              <p className="pt-1.5 text-center font-mono text-[11px] uppercase tracking-widest text-neutral-500">
                 Order ticket · Preview
               </p>
 
-              <div className="space-y-2.5 border-t-2 border-dashed border-forest/20 pt-5 mt-6">
+              <div className="mt-6 space-y-2.5 border-t-2 border-dashed border-neutral-950/20 pt-5">
                 <TicketRow label="Paneer Butter Masala × 1" value="₹279" />
                 <TicketRow label="Garlic Naan × 2" value="₹158" />
                 <TicketRow label="Gulab Jamun × 1" value="₹129" />
               </div>
 
-              <div className="space-y-2.5 border-t-2 border-dashed border-forest/20 pt-5 mt-5">
+              <div className="mt-5 space-y-2.5 border-t-2 border-dashed border-neutral-950/20 pt-5">
                 <TicketRow label="Subtotal" value="₹566" />
                 <TicketRow label="Delivery" value="Free" />
                 <div className="pt-1">
@@ -104,23 +104,23 @@ export function ProductPreview() {
                 </div>
               </div>
 
-              <div className="relative mt-6 border-t-2 border-dashed border-forest/25 pt-6">
+              <div className="relative mt-6 border-t-2 border-dashed border-neutral-950/25 pt-6">
                 <span
                   aria-hidden
-                  className="absolute -left-[43px] top-0 size-6 -translate-y-1/2 rounded-full bg-forest"
+                  className="absolute -left-[43px] top-0 size-6 -translate-y-1/2 rounded-full bg-neutral-950"
                 />
                 <span
                   aria-hidden
-                  className="absolute -right-[43px] top-0 size-6 -translate-y-1/2 rounded-full bg-forest"
+                  className="absolute -right-[43px] top-0 size-6 -translate-y-1/2 rounded-full bg-neutral-950"
                 />
-                <p className="text-center font-mono text-[12px] uppercase tracking-widest text-forest/55">
+                <p className="text-center font-mono text-[12px] uppercase tracking-widest text-neutral-500">
                   Nothing placed yet
                 </p>
-                <p className="pt-2 text-center text-[13px] leading-relaxed text-forest/60">
+                <p className="pt-2 text-center text-[13px] leading-relaxed text-neutral-600">
                   Confirm in the app when the ticket reads right.
                 </p>
                 <div className="flex justify-center pb-5 pt-4">
-                  <span className="inline-flex h-10 items-center rounded-full bg-forest px-5 font-mono text-[12px] font-bold uppercase tracking-widest text-ivory">
+                  <span className="inline-flex h-10 items-center rounded-full bg-neutral-950 px-5 font-mono text-[12px] font-bold uppercase tracking-widest text-white">
                     Confirm order
                   </span>
                 </div>

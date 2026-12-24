@@ -1,10 +1,12 @@
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { Reveal } from "./reveal";
 import { StepImage } from "./step-image";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
   {
-    numeral: "I",
+    index: "01",
     title: "Tell us what you crave.",
     copy: "A dish, a cuisine, a budget or just a mood. Type it the way you would say it to a friend. Genie handles the searching.",
     example: "“Paneer dishes under ₹300, nothing too spicy.”",
@@ -13,7 +15,7 @@ const STEPS = [
     alt: "Friends cooking together in a warm kitchen",
   },
   {
-    numeral: "II",
+    index: "02",
     title: "Discover something you love.",
     copy: "Genie checks ratings, delivery times and allergen flags, then returns a short list you can actually choose from.",
     example: "“Rated 4.8, arrives in about 30 minutes, and no peanuts.”",
@@ -22,7 +24,7 @@ const STEPS = [
     alt: "A calm, welcoming restaurant interior",
   },
   {
-    numeral: "III",
+    index: "03",
     title: "Review, confirm and enjoy.",
     copy: "Your picks go into an order preview with the full total. Nothing is placed until you confirm it.",
     example: "“The preview shows ₹566 all in. Your call, always.”",
@@ -34,43 +36,59 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section id="how" className="bg-ivory py-24 text-forest sm:py-32">
+    <section id="how" className="bg-white py-24 text-neutral-950 sm:py-32">
       <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
-        <Reveal className="mx-auto max-w-[640px] text-center">
-          <h2 className="text-4xl font-medium leading-[1.08] tracking-[-0.02em] sm:text-5xl">
-            From craving to confirmation.
-          </h2>
-          <p className="pt-5 text-[17px] leading-relaxed text-forest/60">
-            Three steps, in order. You talk, Genie searches, you confirm.
-          </p>
+        <Reveal>
+          <div className="flex flex-wrap items-end justify-between gap-6 pb-14">
+            <h2 className="font-serif text-5xl italic leading-[1.02] tracking-[-0.01em] sm:text-6xl">
+              Say it. Genie finds it.
+            </h2>
+            <p className="max-w-[360px] text-[16px] leading-relaxed text-neutral-600">
+              Three steps, in order. You talk, Genie searches menus and
+              builds the cart, you confirm.
+            </p>
+          </div>
         </Reveal>
 
-        <div className="pt-10">
+        <div>
           {STEPS.map((step, i) => (
-            <Reveal key={step.numeral} delay={0.05}>
-              <div className="grid items-center gap-10 border-t border-stone-soft py-14 sm:py-20 lg:grid-cols-12 lg:gap-14">
+            <Reveal key={step.index} delay={0.04}>
+              <article
+                className={cn(
+                  "group grid items-center gap-8 border-t border-neutral-950/10 py-12 sm:py-14 lg:grid-cols-12 lg:gap-12",
+                  i === STEPS.length - 1 && "border-b",
+                )}
+              >
                 <div className={cn("lg:col-span-5", i % 2 === 1 && "lg:order-2")}>
-                  <p className="text-[15px] font-medium tracking-[0.3em] text-sage-dark">
-                    {step.numeral}
-                  </p>
-                  <h3 className="pt-4 text-[32px] font-medium leading-[1.12] tracking-[-0.01em] sm:text-[42px]">
+                  <div className="flex items-center justify-between gap-4">
+                    <p className="font-mono text-[13px] tracking-[0.2em] text-neutral-400">
+                      {step.index}
+                    </p>
+                    <Link
+                      href="/app"
+                      aria-label={`Try step ${step.index}: ${step.title}`}
+                      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-white transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    >
+                      <ArrowUpRight className="size-5" />
+                    </Link>
+                  </div>
+                  <h3 className="pt-5 font-serif text-4xl italic leading-[1.05] sm:text-5xl">
                     {step.title}
                   </h3>
-                  <p className="max-w-[440px] pt-4 text-[16.5px] leading-relaxed text-forest/65">
+                  <p className="max-w-[440px] pt-4 text-[16px] leading-relaxed text-neutral-600">
                     {step.copy}
                   </p>
-                  <span aria-hidden className="mt-8 block h-px w-12 bg-sage" />
-                  <p className="max-w-[440px] pt-5 text-[15px] leading-relaxed text-forest/70">
+                  <p className="mt-6 max-w-[440px] border-l-2 border-[#F47745] pl-4 text-[15px] leading-relaxed text-neutral-700">
                     {step.example}
                   </p>
                 </div>
 
                 <div className={cn("lg:col-span-7", i % 2 === 1 && "lg:order-1")}>
-                  <div className="relative mx-auto aspect-[16/10] w-full max-w-[680px] overflow-hidden rounded-b-[28px] rounded-t-[999px] bg-stone-soft">
+                  <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[28px] bg-neutral-200">
                     <StepImage src={step.image} alt={step.alt} />
                   </div>
                 </div>
-              </div>
+              </article>
             </Reveal>
           ))}
         </div>

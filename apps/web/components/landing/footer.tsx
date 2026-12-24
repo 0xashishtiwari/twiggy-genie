@@ -3,34 +3,34 @@ import { Sparkles } from "lucide-react";
 
 export function Footer() {
   return (
-    <footer className="border-t border-stone-soft bg-ivory">
-      <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center gap-6 px-5 py-12 sm:px-8 md:flex-row md:justify-between">
+    <footer className="border-t border-neutral-950/10 bg-white">
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center gap-8 px-5 py-14 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-[11px] bg-forest text-ivory">
+          <span className="flex size-9 items-center justify-center rounded-full bg-neutral-950 text-white">
             <Sparkles className="size-4" aria-hidden />
           </span>
-          <span className="text-[15px] font-semibold tracking-tight text-forest">
+          <span className="font-serif text-3xl italic tracking-tight text-neutral-950">
             Twiggy Genie
           </span>
         </Link>
 
-        <nav aria-label="Footer" className="flex items-center gap-7">
-          <Link href="#how" className="text-[13.5px] text-forest/60 transition hover:text-forest">
+        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
+          <Link href="#how" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
             How it works
           </Link>
-          <Link href="#discover" className="text-[13.5px] text-forest/60 transition hover:text-forest">
+          <Link href="#discover" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
             Discover
           </Link>
-          <Link href="#about" className="text-[13.5px] text-forest/60 transition hover:text-forest">
+          <Link href="#about" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
             About
           </Link>
-          <Link href="/app" className="text-[13.5px] text-forest/60 transition hover:text-forest">
+          <Link href="/app" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
             Open Genie
           </Link>
         </nav>
 
-        <p className="text-center text-[12.5px] text-forest/45 md:text-right">
-          © 2026 Twiggy Genie
+        <p className="text-center text-[12.5px] text-neutral-500">
+          © 2026 Twiggy Genie · Bengaluru
         </p>
       </div>
     </footer>
