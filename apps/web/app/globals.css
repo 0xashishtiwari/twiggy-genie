@@ -94,6 +94,40 @@ body {
   display: none;
 }
 
+/* Hero pixel field animation: a slow wave of gentle twinkle travels
+   across the blocks (phase is driven by each block's horizontal
+   position), plus soft drift and pulse on a subset of blocks.
+   The global reduced-motion block below neutralizes these. */
+@keyframes pixel-twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes pixel-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.16);
+  }
+}
+
+@keyframes pixel-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(3px, -5px, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

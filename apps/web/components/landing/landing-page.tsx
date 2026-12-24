@@ -9,13 +9,11 @@ import { Personalization } from "./personalization";
 import { McpIntegration } from "./mcp-integration";
 import { FinalCta } from "./final-cta";
 import { Footer } from "./footer";
-import { OpeningIntro } from "@/components/layout/opening-intro";
 
 export function LandingPage() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-dvh bg-white font-sans text-neutral-950">
-        <OpeningIntro tone="ivory" />
         <Navbar />
         <main>
           <Hero />

@@ -1,7 +1,15 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import {
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -23,7 +31,9 @@ interface PixelBlock {
   width: number;
   height: number;
   background: string;
-  opacity: number;
+  delay: number;
+  duration: number;
+  driftDuration: number;
 }
 
 function mulberry32(seed: number) {
@@ -36,11 +46,16 @@ function mulberry32(seed: number) {
   };
 }
 
-function makePixels(seed: number, count: number, band: "top" | "bottom" | "left" | "right" | "all"): PixelBlock[] {
+function makePixels(
+  seed: number,
+  count: number,
+  band: "top" | "bottom" | "left" | "right" | "all",
+): PixelBlock[] {
   const rand = mulberry32(seed);
   const blocks: PixelBlock[] = [];
   for (let i = 0; i < count; i++) {
-    const color = PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "#FF7A3D";
+    const color =
+      PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "#FF7A3D";
     const small = rand() > 0.78;
     let left = 0;
     let top = 0;
@@ -74,7 +89,9 @@ function makePixels(seed: number, count: number, band: "top" | "bottom" | "left"
       width: Math.round(width),
       height: Math.round(height),
       background: color,
-      opacity: small ? 0.55 + rand() * 0.3 : 0.75 + rand() * 0.25,
+      delay: -rand() * 3,
+      duration: 4.2 + rand() * 2.4,
+      driftDuration: 7 + rand() * 5,
     });
   }
   return blocks;
@@ -89,6 +106,27 @@ const FRAME_PIXELS: PixelBlock[] = [
 
 const STRIP_PIXELS: PixelBlock[] = makePixels(97, 90, "all");
 
+function pixelStyle(block: PixelBlock, index: number): React.CSSProperties {
+  // Phase the twinkle by horizontal position so a slow wave of light
+  // travels across the field instead of blocks blinking at random.
+  const waveDelay = -parseFloat(block.left) * 0.045 - (index % 3) * 0.35;
+  const transformAnimation =
+    index % 5 === 0
+      ? `, pixel-drift ${block.driftDuration}s ease-in-out ${waveDelay}s infinite`
+      : index % 6 === 0
+        ? `, pixel-pulse ${block.driftDuration * 0.8}s ease-in-out ${waveDelay}s infinite`
+        : "";
+  return {
+    left: block.left,
+    top: block.top,
+    width: block.width,
+    height: block.height,
+    background: block.background,
+    animation: `pixel-twinkle ${block.duration}s ease-in-out ${waveDelay}s infinite${transformAnimation}`,
+    willChange: "opacity, transform",
+  };
+}
+
 export function PixelStrip({ className = "" }: { className?: string }) {
   return (
     <div aria-hidden className={`relative overflow-hidden ${className}`}>
@@ -96,39 +134,84 @@ export function PixelStrip({ className = "" }: { className?: string }) {
         <span
           key={i}
           className="absolute rounded-[2px]"
-          style={{
-            left: block.left,
-            top: block.top,
-            width: block.width,
-            height: block.height,
-            background: block.background,
-            opacity: block.opacity,
-          }}
+          style={pixelStyle(block, i)}
         />
       ))}
     </div>
   );
 }
 
+const HEADLINE_LINES: string[][] = [
+  ["Good", "food,"],
+  ["ordered", "by", "talking"],
+];
+
 export function Hero() {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const reduceMotion = useReducedMotion();
+
+  // Scroll parallax: pixel frame scales and drifts away, content lifts and fades.
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end start"],
+  });
+  const frameY = useTransform(scrollYProgress, [0, 1], [0, 90]);
+  const frameScale = useTransform(scrollYProgress, [0, 1], [1, 1.06]);
+  const contentY = useTransform(scrollYProgress, [0, 1], [0, -40]);
+  const contentOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0.25]);
+
+  // Pointer parallax with spring smoothing. Disabled for reduced motion.
+  const pointerX = useMotionValue(0);
+  const pointerY = useMotionValue(0);
+  const framePointerX = useSpring(useTransform(pointerX, (v) => v * 14), {
+    stiffness: 60,
+    damping: 18,
+  });
+  const framePointerY = useSpring(useTransform(pointerY, (v) => v * 10), {
+    stiffness: 60,
+    damping: 18,
+  });
+  const contentPointerX = useSpring(useTransform(pointerX, (v) => v * -18), {
+    stiffness: 60,
+    damping: 18,
+  });
+  const contentPointerY = useSpring(useTransform(pointerY, (v) => v * -12), {
+    stiffness: 60,
+    damping: 18,
+  });
+
+  const handlePointerMove = (event: React.MouseEvent<HTMLElement>) => {
+    if (reduceMotion) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    pointerX.set((event.clientX - rect.left) / rect.width - 0.5);
+    pointerY.set((event.clientY - rect.top) / rect.height - 0.5);
+  };
+
   return (
-    <section id="top" className="relative flex min-h-svh items-center justify-center overflow-hidden bg-white px-5 pb-24 pt-32 text-neutral-950">
-      <div aria-hidden className="absolute inset-0">
-        {FRAME_PIXELS.map((block, i) => (
-          <span
-            key={i}
-            className="absolute rounded-[2px]"
-            style={{
-              left: block.left,
-              top: block.top,
-              width: block.width,
-              height: block.height,
-              background: block.background,
-              opacity: block.opacity,
-            }}
-          />
-        ))}
-      </div>
+    <section
+      id="top"
+      ref={sectionRef}
+      onMouseMove={handlePointerMove}
+      className="relative flex min-h-svh items-center justify-center overflow-hidden bg-white px-5 pb-24 pt-32 text-neutral-950"
+    >
+      <motion.div
+        aria-hidden
+        style={reduceMotion ? undefined : { y: frameY, scale: frameScale }}
+        className="absolute inset-0"
+      >
+        <motion.div
+          style={reduceMotion ? undefined : { x: framePointerX, y: framePointerY }}
+          className="absolute inset-0"
+        >
+          {FRAME_PIXELS.map((block, i) => (
+            <span
+              key={i}
+              className="absolute rounded-[2px]"
+              style={pixelStyle(block, i)}
+            />
+          ))}
+        </motion.div>
+      </motion.div>
 
       <span
         aria-hidden
@@ -137,57 +220,81 @@ export function Hero() {
         Food, by conversation
       </span>
 
-      <div className="relative z-10 mx-auto w-full max-w-[980px] text-center">
-        <motion.h1
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.35, ease }}
-          className="font-serif text-[17vw] italic leading-[0.98] tracking-[-0.015em] sm:text-7xl lg:text-[104px]"
-        >
-          Good food,
-          <br />
-          ordered by talking
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.55, ease }}
-          className="mx-auto max-w-[520px] pt-7 text-[16px] leading-relaxed text-neutral-700 sm:text-[17px]"
-        >
-          Twiggy Genie finds restaurants, reads menus and builds your cart
-          from a single sentence, so dinner is decided before you open five
-          other apps.
-        </motion.p>
-
+      <motion.div
+        style={reduceMotion ? undefined : { y: contentY, opacity: contentOpacity }}
+        className="relative z-10 w-full"
+      >
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.7, ease }}
-          className="flex flex-wrap items-center justify-center gap-2.5 pt-9"
+          style={reduceMotion ? undefined : { x: contentPointerX, y: contentPointerY }}
+          className="mx-auto w-full max-w-[980px] text-center"
         >
-          <Link
-            href="/app"
-            className="inline-flex h-12 items-center rounded-full bg-neutral-950 px-6 text-[15px] font-medium text-white transition hover:bg-neutral-800 active:scale-[0.98]"
+          <h1 className="font-serif text-[17vw] italic leading-[0.98] tracking-[-0.015em] sm:text-7xl lg:text-[104px]">
+            {HEADLINE_LINES.map((line, lineIndex) => (
+              <span key={lineIndex} className="block">
+                {line.map((word, wordIndex) => (
+                  <span
+                    key={wordIndex}
+                    className="inline-block overflow-hidden pb-[0.08em] align-top"
+                  >
+                    <motion.span
+                      initial={{ y: "115%", rotate: 3 }}
+                      animate={{ y: "0%", rotate: 0 }}
+                      transition={{
+                        duration: 0.85,
+                        delay: 0.15 + lineIndex * 0.22 + wordIndex * 0.11,
+                        ease,
+                      }}
+                      className="inline-block origin-left will-change-transform"
+                    >
+                      {word}
+                      {wordIndex < line.length - 1 ? "\u00A0" : ""}
+                    </motion.span>
+                  </span>
+                ))}
+              </span>
+            ))}
+          </h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.85, ease }}
+            className="mx-auto max-w-[520px] pt-7 text-[16px] leading-relaxed text-neutral-700 sm:text-[17px]"
           >
-            Meet your Genie
-          </Link>
-          <Link
-            href="/app"
-            aria-label="Open Twiggy Genie"
-            className="flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white transition hover:bg-neutral-800 active:scale-[0.95]"
+            Twiggy Genie finds restaurants, reads menus and builds your cart
+            from a single sentence, so dinner is decided before you open five
+            other apps.
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 1, ease }}
+            className="flex flex-wrap items-center justify-center gap-2.5 pt-9"
           >
-            <ArrowUpRight className="size-5" />
-          </Link>
-          <Link
-            href="#how"
-            className="ml-2 inline-flex items-center gap-1.5 text-[14px] font-medium text-neutral-800 underline decoration-neutral-300 underline-offset-4 transition hover:decoration-neutral-900"
-          >
-            See how it works
-            <ArrowDown className="size-4" />
-          </Link>
+            <Link
+              href="/app"
+              className="inline-flex h-12 items-center rounded-full bg-neutral-950 px-6 text-[15px] font-medium text-white transition hover:bg-neutral-800 active:scale-[0.98]"
+            >
+              Meet your Genie
+            </Link>
+            <Link
+              href="/app"
+              aria-label="Open Twiggy Genie"
+              className="flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white transition hover:bg-neutral-800 active:scale-[0.95]"
+            >
+              <ArrowUpRight className="size-5" />
+            </Link>
+            <Link
+              href="#how"
+              className="ml-2 inline-flex items-center gap-1.5 text-[14px] font-medium text-neutral-800 underline decoration-neutral-300 underline-offset-4 transition hover:decoration-neutral-900"
+            >
+              See how it works
+              <ArrowDown className="size-4" />
+            </Link>
+          </motion.div>
         </motion.div>
-      </div>
+      </motion.div>
     </section>
   );
 }
