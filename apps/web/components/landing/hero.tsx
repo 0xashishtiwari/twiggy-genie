@@ -274,13 +274,13 @@ export function Hero() {
             className="flex flex-wrap items-center justify-center gap-2.5 pt-9"
           >
             <Link
-              href="/app"
+              href="/chat"
               className="inline-flex h-12 items-center rounded-full bg-neutral-950 px-6 text-[15px] font-medium text-white transition hover:bg-neutral-800 active:scale-[0.98]"
             >
               Meet your Genie
             </Link>
             <Link
-              href="/app"
+              href="/chat"
               aria-label="Open Twiggy Genie"
               className="flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white transition hover:bg-neutral-800 active:scale-[0.95]"
             >

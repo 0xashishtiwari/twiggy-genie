@@ -66,7 +66,7 @@ export function HowItWorks() {
                       {step.index}
                     </p>
                     <Link
-                      href="/app"
+                      href="/chat"
                       aria-label={`Try step ${step.index}: ${step.title}`}
                       className="flex size-11 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-white transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                     >

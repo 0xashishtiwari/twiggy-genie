@@ -1,12 +1,6 @@
-import type { Metadata } from "next";
-import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Your table · Twiggy Genie",
-  description:
-    "Chat with Genie, build your cart and preview your order. Nothing is placed until you confirm it yourself.",
-};
-
-export default function AppPage() {
-  return <DashboardShell />;
+/** Legacy entry point. The app now lives on the protected routes. */
+export default function LegacyAppPage() {
+  redirect("/chat");
 }

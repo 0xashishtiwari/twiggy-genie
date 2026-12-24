@@ -28,7 +28,7 @@ export function Footer() {
           <Link href="#about" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
             About
           </Link>
-          <Link href="/app" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
+          <Link href="/chat" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
             Open Genie
           </Link>
         </nav>

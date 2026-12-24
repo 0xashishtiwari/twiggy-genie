@@ -82,7 +82,7 @@ export function Navbar() {
                   ))}
                   <li>
                     <Link
-                      href="/app"
+                      href="/chat"
                       onClick={() => setMenuOpen(false)}
                       className="block rounded-2xl bg-neutral-950 px-3.5 py-2.5 text-center text-[15px] font-medium text-white"
                     >
@@ -97,19 +97,19 @@ export function Navbar() {
 
         <div className="pointer-events-auto flex items-center gap-2">
           <Link
-            href="/app"
+            href="/chat"
             className="hidden rounded-full bg-white px-4.5 py-2.5 text-[14px] font-medium text-neutral-900 shadow-[0_12px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/5 transition hover:bg-neutral-50 sm:block"
           >
             Login
           </Link>
           <Link
-            href="/app"
+            href="/chat"
             className="rounded-full bg-neutral-950 px-4.5 py-2.5 text-[14px] font-medium text-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] transition hover:bg-neutral-800 active:scale-[0.98] sm:px-5"
           >
             Start ordering
           </Link>
           <Link
-            href="/app"
+            href="/chat"
             aria-label="Open Twiggy Genie"
             className="flex size-10.5 items-center justify-center rounded-full bg-neutral-950 text-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] transition hover:bg-neutral-800 active:scale-[0.95]"
           >

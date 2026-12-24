@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import {
   ChevronRight,
   Clock3,
+  LogOut,
   Plus,
   Settings2,
   ShoppingBag,
@@ -24,6 +25,7 @@ interface SidebarProps {
   onNewChat: () => void;
   onSelectConversation: (conversation: Conversation) => void;
   onNavigate: (view: DashboardView) => void;
+  onLogout: () => void;
 }
 
 export function BrandMark() {
@@ -52,6 +54,7 @@ export function SidebarContent({
   onNewChat,
   onSelectConversation,
   onNavigate,
+  onLogout,
 }: SidebarProps) {
   const initials = userName
     .split(" ")
@@ -153,10 +156,11 @@ export function SidebarContent({
       </div>
 
       <div className="p-4 pt-3">
+        <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => onNavigate("settings")}
-          className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition hover:bg-muted cursor-pointer"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition hover:bg-muted cursor-pointer"
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent-dark">
             {initials}
@@ -171,6 +175,16 @@ export function SidebarContent({
           </span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
         </button>
+        <button
+          type="button"
+          onClick={onLogout}
+          aria-label="Log out"
+          title="Log out"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-[#b3261e] cursor-pointer"
+        >
+          <LogOut className="size-[18px]" />
+        </button>
+        </div>
         <p className="flex items-center gap-1.5 px-2.5 pt-3 text-[11px] text-muted-foreground/70">
           <Clock3 className="size-3" />
           Delivering across Bengaluru

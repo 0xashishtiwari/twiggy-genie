@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { Menu, ShieldCheck, ShoppingBag, Sparkles } from "lucide-react";
@@ -8,20 +16,62 @@ import type { Dish, Order, Restaurant } from "@/lib/types";
 import { fetchDishes, fetchOrders, fetchRestaurants } from "@/lib/api/services";
 import { INITIAL_CONVERSATIONS } from "@/lib/data/mock-data";
 import { useApp } from "@/lib/store/app-context";
+import { useAuth } from "@/lib/store/auth-context";
 import { useChat } from "@/hooks/use-chat";
 import { cartCount } from "@/lib/cart-utils";
 import { SidebarContent, type DashboardView } from "./sidebar";
 import { CartPanel, CartCloseButton } from "./cart-panel";
 import { OpeningIntro } from "./opening-intro";
-import { ChatArea } from "@/components/chat/chat-area";
-import { OrdersView } from "@/components/views/orders-view";
-import { SettingsView } from "@/components/views/settings-view";
 import { PreviewOrderModal } from "@/components/cart/preview-order-modal";
 import { cn } from "@/lib/utils";
 
-export function DashboardShell() {
+export interface DashboardContextValue {
+  chat: ReturnType<typeof useChat>;
+  restaurants: Restaurant[];
+  dishes: Dish[];
+  isLoadingData: boolean;
+  userName: string;
+  selectedRestaurantId: string | null;
+  cartQuantityByDishId: Record<string, number>;
+  handleAddDish: (dish: Dish) => void;
+  handleIncrementDish: (dish: Dish) => void;
+  handleDecrementDish: (dish: Dish) => void;
+  handleSelectRestaurant: (restaurant: Restaurant) => void;
+  handleBrowsePopular: () => void;
+  handleReorder: (order: Order) => void;
+  handleNewChat: () => void;
+}
+
+const DashboardContext = createContext<DashboardContextValue | null>(null);
+
+export function useDashboard(): DashboardContextValue {
+  const ctx = useContext(DashboardContext);
+  if (!ctx) throw new Error("useDashboard must be used inside DashboardShell");
+  return ctx;
+}
+
+const VIEW_ROUTES: Record<DashboardView, string> = {
+  chat: "/chat",
+  orders: "/orders",
+  settings: "/settings",
+};
+
+/**
+ * Persistent dashboard layout for the protected /chat, /orders and
+ * /settings routes. Rendering the shell (sidebar, cart, modals, chat
+ * state) from a layout keeps it mounted across route changes, while
+ * the active page is supplied by the route's children.
+ */
+export function DashboardShell({ children }: { children: ReactNode }) {
   const app = useApp();
-  const [view, setView] = useState<DashboardView>("chat");
+  const auth = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const view: DashboardView = pathname.startsWith("/orders")
+    ? "orders"
+    : pathname.startsWith("/settings")
+      ? "settings"
+      : "chat";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -76,19 +126,20 @@ export function DashboardShell() {
 
   const handleNewChat = () => {
     chat.newChat();
-    setView("chat");
     setSidebarOpen(false);
+    if (view !== "chat") router.push("/chat");
   };
 
   const handleNavigate = (next: DashboardView) => {
-    setView(next);
     setSidebarOpen(false);
+    const target = VIEW_ROUTES[next];
+    if (target !== pathname) router.push(target);
   };
 
   const handleSelectConversation = (conversation: (typeof INITIAL_CONVERSATIONS)[number]) => {
     chat.selectConversation(conversation);
-    setView("chat");
     setSidebarOpen(false);
+    if (view !== "chat") router.push("/chat");
   };
 
   const handleAddDish = (dish: Dish) => {
@@ -109,7 +160,7 @@ export function DashboardShell() {
     if (app.selectedRestaurantId !== restaurant.id) {
       app.setSelectedRestaurant(restaurant.id, true);
     }
-    setView("chat");
+    if (view !== "chat") router.push("/chat");
     void chat.sendMessage(`Show me dishes from ${restaurant.name}`);
   };
 
@@ -117,13 +168,13 @@ export function DashboardShell() {
     app.applyCartActions([
       { type: "selectRestaurant", restaurantId: restaurant.id, clearCart: true },
     ]);
-    setView("chat");
+    if (view !== "chat") router.push("/chat");
     void chat.sendMessage(`Change restaurant to ${restaurant.name}`);
   };
 
   const handleBrowsePopular = () => {
     setCartOpen(false);
-    setView("chat");
+    if (view !== "chat") router.push("/chat");
     void chat.sendMessage("Show me your most popular dishes");
   };
 
@@ -132,7 +183,7 @@ export function DashboardShell() {
     for (const item of order.items) {
       app.addToCart(item.dishId, order.restaurantId, item.quantity);
     }
-    setView("chat");
+    router.push("/chat");
     chat.appendAssistantMessage(
       `Reordered from ${order.restaurantName}. Your favourites are back in the cart, just preview when you are ready.`,
       ["Preview my order"],
@@ -147,7 +198,14 @@ export function DashboardShell() {
       `Order ${order.id} confirmed at ${order.restaurantName}. It should arrive soon. Enjoy your meal.`,
       ["Show me popular dishes"],
     );
-    setView("chat");
+    router.push("/chat");
+  };
+
+  const handleLogout = () => {
+    setSidebarOpen(false);
+    void auth.logout().finally(() => {
+      router.replace("/login");
+    });
   };
 
   const sidebarProps = {
@@ -159,6 +217,7 @@ export function DashboardShell() {
     onNewChat: handleNewChat,
     onSelectConversation: handleSelectConversation,
     onNavigate: handleNavigate,
+    onLogout: handleLogout,
   };
 
   const cartProps = {
@@ -171,7 +230,43 @@ export function DashboardShell() {
 
   const selectedRestaurant = restaurants.find((r) => r.id === app.selectedRestaurantId);
 
+  const dashboardValue = useMemo<DashboardContextValue>(
+    () => ({
+      chat,
+      restaurants,
+      dishes,
+      isLoadingData,
+      userName: app.user.name,
+      selectedRestaurantId: app.selectedRestaurantId,
+      cartQuantityByDishId,
+      handleAddDish,
+      handleIncrementDish,
+      handleDecrementDish,
+      handleSelectRestaurant,
+      handleBrowsePopular,
+      handleReorder,
+      handleNewChat,
+    }),
+    [
+      chat,
+      restaurants,
+      dishes,
+      isLoadingData,
+      app.user.name,
+      app.selectedRestaurantId,
+      cartQuantityByDishId,
+      handleAddDish,
+      handleIncrementDish,
+      handleDecrementDish,
+      handleSelectRestaurant,
+      handleBrowsePopular,
+      handleReorder,
+      handleNewChat,
+    ],
+  );
+
   return (
+    <DashboardContext.Provider value={dashboardValue}>
     <div className="flex h-dvh overflow-hidden bg-background">
       <OpeningIntro tone="app" />
       {/* Desktop sidebar */}
@@ -275,35 +370,7 @@ export function DashboardShell() {
                 "lg:mx-3 lg:mb-3 lg:mt-2 lg:overflow-hidden lg:rounded-panel lg:border lg:border-border lg:bg-surface lg:shadow-soft",
             )}
           >
-            {view === "chat" ? (
-              <ChatArea
-                messages={chat.messages}
-                userName={app.user.name}
-                isLoadingData={isLoadingData}
-                isResponding={chat.isResponding}
-                restaurants={restaurants}
-                dishes={dishes}
-                selectedRestaurantId={app.selectedRestaurantId}
-                cartQuantityByDishId={cartQuantityByDishId}
-                onSend={(text) => void chat.sendMessage(text)}
-                onAddDish={handleAddDish}
-                onIncrementDish={handleIncrementDish}
-                onDecrementDish={handleDecrementDish}
-                onSelectRestaurant={handleSelectRestaurant}
-              />
-            ) : view === "orders" ? (
-              <div className="h-full overflow-y-auto">
-                <OrdersView
-                  orders={app.orders}
-                  onReorder={handleReorder}
-                  onNewChat={handleNewChat}
-                />
-              </div>
-            ) : (
-              <div className="h-full overflow-y-auto">
-                <SettingsView />
-              </div>
-            )}
+            {children}
           </div>
         </div>
       </main>
@@ -415,5 +482,6 @@ export function DashboardShell() {
         onPlaced={handleOrderPlaced}
       />
     </div>
+    </DashboardContext.Provider>
   );
 }

@@ -73,7 +73,7 @@ export function ProductPreview() {
           </div>
 
           <Link
-            href="/app"
+            href="/chat"
             className="group mt-9 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-medium text-neutral-950 transition hover:bg-neutral-200 active:scale-[0.98]"
           >
             Try the live preview

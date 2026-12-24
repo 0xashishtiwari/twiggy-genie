@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Bell, Check, Leaf, Save } from "lucide-react";
+import { Bell, Check, Leaf, LogOut, Save } from "lucide-react";
 import type { UserProfile } from "@/lib/types";
 import { useApp } from "@/lib/store/app-context";
+import { useAuth } from "@/lib/store/auth-context";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -61,6 +63,8 @@ function Toggle({
 
 export function SettingsView() {
   const app = useApp();
+  const auth = useAuth();
+  const router = useRouter();
   const [saved, setSaved] = useState(false);
 
   const {
@@ -235,6 +239,28 @@ export function SettingsView() {
           </Button>
         </div>
       </form>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface p-5 shadow-soft">
+        <div>
+          <p className="text-[14px] font-medium text-foreground">Session</p>
+          <p className="pt-0.5 text-[12.5px] text-muted-foreground">
+            Signed in as {auth.user?.user.email ?? app.user.email}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          className="rounded-2xl px-5 text-[#b3261e] hover:border-[#b3261e]/30 hover:bg-[#fdf0ef]"
+          disabled={auth.isLoggingOut}
+          onClick={() => {
+            void auth.logout().finally(() => router.replace("/login"));
+          }}
+        >
+          <LogOut className="size-4" />
+          {auth.isLoggingOut ? "Logging out…" : "Log out"}
+        </Button>
+      </div>
     </div>
   );
 }
