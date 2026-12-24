@@ -244,12 +244,13 @@ export function Hero() {
 
       // Scroll sequence: words fade and lift away, the inline pixel
       // chip expands into a large square, the frame dips then returns
-      // at full strength, and the headline comes back faded.
+      // at full strength. The headline does not come back: the pinned
+      // hero ends on the pixel frame and paragraph only.
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: sectionRef.current,
           start: "top top",
-          end: "+=120%",
+          end: "+=100%",
           scrub: 0.6,
           pin: true,
         },
@@ -261,20 +262,7 @@ export function Hero() {
         .to(frameRef.current, { y: 110, scale: 1.06, duration: 1, ease: "none" }, 0)
         .to(frameRef.current, { opacity: 0.3, duration: 0.3, ease: "power1.inOut" }, 0.05)
         .to(frameRef.current, { opacity: 1, duration: 0.35, ease: "power1.out" }, 0.4)
-        .to(paragraphRef.current, { y: -24, duration: 1, ease: "none" }, 0)
-        .fromTo(
-          words,
-          { opacity: 0, y: 40 },
-          {
-            opacity: 0.5,
-            y: 0,
-            stagger: 0.05,
-            duration: 0.18,
-            ease: "power1.out",
-            immediateRender: false,
-          },
-          0.8,
-        );
+        .to(paragraphRef.current, { y: -24, duration: 1, ease: "none" }, 0);
 
       // Pointer parallax with eased quickTo followers, cleaned up with
       // the context on unmount.
