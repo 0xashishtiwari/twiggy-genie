@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import { UtensilsCrossed } from "lucide-react";
 
 const FALLBACK_SRC =
@@ -30,19 +31,27 @@ export function StepImage({ src, alt }: StepImageProps) {
   }
 
   return (
-    <Image
-      src={currentSrc}
-      alt={alt}
-      fill
-      sizes="(max-width: 1024px) 100vw, 640px"
-      className="object-cover"
-      onError={() => {
-        if (currentSrc !== FALLBACK_SRC) {
-          setCurrentSrc(FALLBACK_SRC);
-        } else {
-          setFailed(true);
-        }
-      }}
-    />
+    <motion.div
+      initial={{ clipPath: "inset(100% 0% 0% 0%)" }}
+      whileInView={{ clipPath: "inset(0% 0% 0% 0%)" }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+      className="absolute inset-0"
+    >
+      <Image
+        src={currentSrc}
+        alt={alt}
+        fill
+        sizes="(max-width: 1024px) 100vw, 640px"
+        className="object-cover"
+        onError={() => {
+          if (currentSrc !== FALLBACK_SRC) {
+            setCurrentSrc(FALLBACK_SRC);
+          } else {
+            setFailed(true);
+          }
+        }}
+      />
+    </motion.div>
   );
 }

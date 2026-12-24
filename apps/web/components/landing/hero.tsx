@@ -213,6 +213,36 @@ export function Hero() {
         </motion.div>
       </motion.div>
 
+      <a
+        href="#how"
+        aria-label="Scroll to how it works"
+        className="absolute bottom-10 right-10 z-10 hidden size-28 items-center justify-center lg:flex"
+      >
+        <svg
+          viewBox="0 0 100 100"
+          aria-hidden
+          className="absolute inset-0 h-full w-full"
+          style={{ animation: "spin-slow 18s linear infinite" }}
+        >
+          <defs>
+            <path
+              id="badge-circle"
+              d="M50,50 m-38,0 a38,38 0 1,1 76,0 a38,38 0 1,1 -76,0"
+              fill="none"
+            />
+          </defs>
+          <text
+            className="fill-neutral-900 text-[9.5px] font-semibold"
+            style={{ letterSpacing: "2.6px" }}
+          >
+            <textPath href="#badge-circle">
+              ORDER BY TALKING · TWIGGY GENIE ·
+            </textPath>
+          </text>
+        </svg>
+        <ArrowDown className="relative size-5 text-neutral-900" aria-hidden />
+      </a>
+
       <span
         aria-hidden
         className="absolute right-5 top-1/2 z-10 hidden -translate-y-1/2 text-[11px] font-semibold tracking-[0.18em] text-neutral-900 [writing-mode:vertical-rl] xl:block"

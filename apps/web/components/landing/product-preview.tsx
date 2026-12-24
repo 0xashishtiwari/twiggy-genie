@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "./reveal";
 
@@ -82,7 +85,14 @@ export function ProductPreview() {
         </Reveal>
 
         <Reveal delay={0.1}>
-          <div className="mx-auto w-full max-w-[440px]">
+          <motion.div
+            initial={{ opacity: 0, y: 32, rotate: 1.5 }}
+            whileInView={{ opacity: 1, y: 0, rotate: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            whileHover={{ rotate: -1.2, y: -6 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="mx-auto w-full max-w-[440px]"
+          >
             <div className="rounded-t-[8px] bg-white px-7 pb-2 pt-7 text-neutral-950">
               <p className="text-center font-mono text-[15px] font-bold uppercase tracking-[0.18em]">
                 Twiggy Genie
@@ -131,7 +141,7 @@ export function ProductPreview() {
               aria-hidden
               className="h-3 rounded-b-[8px] bg-white [clip-path:polygon(0_0,100%_0,98%_100%,94%_30%,90%_100%,86%_30%,82%_100%,78%_30%,74%_100%,70%_30%,66%_100%,62%_30%,58%_100%,54%_30%,50%_100%,46%_30%,42%_100%,38%_30%,34%_100%,30%_30%,26%_100%,22%_30%,18%_100%,14%_30%,10%_100%,6%_30%,2%_100%,0_30%)]"
             />
-          </div>
+          </motion.div>
         </Reveal>
       </div>
     </section>

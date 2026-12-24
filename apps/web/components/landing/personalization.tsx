@@ -1,3 +1,6 @@
+"use client";
+
+import { motion } from "framer-motion";
 import { Reveal } from "./reveal";
 
 const RULES = [
@@ -42,27 +45,30 @@ export function Personalization() {
           </p>
         </Reveal>
 
-        <Reveal delay={0.1}>
-          <div className="mx-auto mt-14 max-w-[860px]">
-            {RULES.map((rule) => (
+        <div className="mx-auto mt-14 max-w-[860px]">
+          {RULES.map((rule, index) => (
+            <Reveal key={rule.term} delay={index * 0.07}>
               <div
-                key={rule.term}
                 className="flex flex-col gap-1 border-b border-neutral-950/10 py-5 first:border-t sm:flex-row sm:items-baseline sm:gap-0 sm:py-6"
               >
                 <h3 className="shrink-0 font-serif text-[24px] italic leading-tight sm:w-[320px] sm:whitespace-nowrap sm:text-[28px]">
                   {rule.term}
                 </h3>
-                <span
+                <motion.span
                   aria-hidden
-                  className="mx-5 hidden flex-1 -translate-y-1 border-b-2 border-dotted border-neutral-950/35 sm:block"
+                  initial={{ scaleX: 0 }}
+                  whileInView={{ scaleX: 1 }}
+                  viewport={{ once: true, margin: "-40px" }}
+                  transition={{ duration: 0.9, delay: index * 0.07 + 0.15, ease: [0.22, 1, 0.36, 1] }}
+                  className="mx-5 hidden flex-1 origin-left -translate-y-1 border-b-2 border-dotted border-neutral-950/35 sm:block"
                 />
                 <p className="text-[15px] leading-relaxed text-neutral-600 sm:max-w-[320px] sm:text-right sm:text-[16px]">
                   {rule.note}
                 </p>
               </div>
-            ))}
-          </div>
-        </Reveal>
+            </Reveal>
+          ))}
+        </div>
       </div>
     </section>
   );

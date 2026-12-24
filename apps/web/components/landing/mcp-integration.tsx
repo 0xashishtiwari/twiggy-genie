@@ -27,6 +27,15 @@ export function McpIntegration() {
               Three options pass your diet, allergen and budget checks.
               Preview is ready for your approval.
             </p>
+            <div className="flex items-center gap-1.5 pt-3" aria-hidden>
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  className="size-1.5 animate-bounce rounded-full bg-white/60"
+                  style={{ animationDelay: `${i * 0.18}s` }}
+                />
+              ))}
+            </div>
           </div>
 
           <p className="mx-auto mt-6 max-w-[640px] text-center font-mono text-[11px] leading-relaxed tracking-wide text-white/40">
