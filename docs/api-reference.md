@@ -198,6 +198,37 @@ Removes one item and returns the updated cart.
 
 Clears all items but keeps the (now empty) cart.
 
+## Checkout
+
+Two-step flow: preview creates a single-use confirmation, confirm
+places the order. Direct placement without preview is impossible.
+
+### POST /api/checkout/preview
+
+Authenticated. Uses the active cart and saved profile (delivery
+address and coordinates are required). Revalidates restaurant
+availability, dishes, diet and allergens, and recalculates prices
+server-side. Delivery fee is free at or above ₹499 subtotal, otherwise
+₹30/₹40/₹45/₹60 by price band 1-4. ETA estimate: longest dish prep
+time + Haversine travel time at 25 km/h + 10 minute buffer.
+
+Returns `201` with `confirmationId` (raw, shown once; only its SHA-256
+hash is stored), itemized preview with current prices, totals,
+`requiresAdditionalConfirmation` (true above ₹2,000), and expiry
+(10 minutes). Errors: `400` empty cart or missing delivery details,
+`403` diet/allergen conflicts, `409` closed restaurant or unavailable
+dish.
+
+### POST /api/checkout/confirm
+
+Body: `{ "confirmationId": "...", "highValueConfirmed": false }`.
+Verifies ownership, expiry (`410` when expired), single use, and that
+the cart snapshot and total are unchanged since preview. Orders above
+₹2,000 additionally require `highValueConfirmed: true`. On success
+(`201`) the order is created atomically with item snapshots, the
+confirmation is consumed, and the cart becomes `CHECKED_OUT`.
+Replays return `409`; changed carts return `409` and need a new preview.
+
 ## Errors
 
 | Status | Meaning |

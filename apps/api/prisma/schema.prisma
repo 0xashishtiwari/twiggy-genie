@@ -73,23 +73,23 @@ model User {
 }
 
 model UserProfile {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @unique @db.Uuid
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @unique @db.Uuid
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Optional at signup; filled in later from profile settings.
   phone           String?
-  diet            Diet     @default(NONVEG)
-  allergens       String[] @default([])
-  city            String   @default("")
+  diet            Diet            @default(NONVEG)
+  allergens       String[]        @default([])
+  city            String          @default("")
   // Whole rupees, matching the integer budget contract of the eval API.
-  defaultBudget   Int      @default(500)
+  defaultBudget   Int             @default(500)
   spicePreference SpicePreference @default(MEDIUM)
-  notifications   Boolean @default(true)
+  notifications   Boolean         @default(true)
   deliveryAddress String?
   latitude        Float?
   longitude       Float?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
   @@index([userId])
 }
@@ -239,17 +239,20 @@ model OrderItem {
 /// flow. Only hashes are stored: of the confirmation ID handed to the
 /// client, and of the cart snapshot the user reviewed.
 model OrderConfirmation {
-  id                 String    @id @default(uuid()) @db.Uuid
-  userId             String    @db.Uuid
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  cartId             String    @db.Uuid
-  cart               Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  confirmationIdHash String    @unique
-  cartSnapshotHash   String
-  totalAmount        Decimal   @db.Decimal(12, 2)
-  expiresAt          DateTime
-  usedAt             DateTime?
-  createdAt          DateTime  @default(now())
+  id                   String    @id @default(uuid()) @db.Uuid
+  userId               String    @db.Uuid
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cartId               String    @db.Uuid
+  cart                 Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  confirmationIdHash   String    @unique
+  cartSnapshotHash     String
+  totalAmount          Decimal   @db.Decimal(12, 2)
+  expiresAt            DateTime
+  usedAt               DateTime?
+  // Set when an order above the high-value threshold was explicitly
+  // approved with the additional confirmation flag.
+  highValueConfirmedAt DateTime?
+  createdAt            DateTime  @default(now())
 
   @@index([userId, expiresAt])
 }

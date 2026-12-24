@@ -108,6 +108,9 @@ export function createFakePrisma() {
   const dishes: any[] = [];
   const carts: any[] = [];
   const cartItems: any[] = [];
+  const orders: any[] = [];
+  const orderItems: any[] = [];
+  const orderConfirmations: any[] = [];
 
   const withProfile = (user: any, include?: { profile?: boolean }) => {
     if (!user) return null;
@@ -236,6 +239,13 @@ export function createFakePrisma() {
         const found = carts.find((c) => c.id === where.id);
         return found ? { ...found } : null;
       },
+      update: async ({ where, data }: any) => {
+        const found = carts.find((c) => c.id === where.id);
+        if (!found) throw new Error("Cart not found");
+        Object.assign(found, data);
+        found.updatedAt = new Date();
+        return { ...found };
+      },
     },
     cartItem: {
       findUnique: async ({ where, include }: any) => {
@@ -311,6 +321,59 @@ export function createFakePrisma() {
         return { count };
       },
     },
+    order: {
+      create: async ({ data }: any) => {
+        const row = {
+          id: randomUUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          userId: data.user?.connect?.id ?? data.userId,
+          restaurantId: data.restaurant?.connect?.id ?? data.restaurantId,
+          ...data,
+        };
+        orders.push(row);
+        return { ...row };
+      },
+    },
+    orderItem: {
+      createMany: async ({ data }: any) => {
+        for (const item of data) {
+          orderItems.push({ id: randomUUID(), ...item });
+        }
+        return { count: data.length };
+      },
+    },
+    orderConfirmation: {
+      create: async ({ data }: any) => {
+        const row = {
+          id: randomUUID(),
+          createdAt: new Date(),
+          usedAt: null,
+          highValueConfirmedAt: null,
+          ...data,
+        };
+        orderConfirmations.push(row);
+        return { ...row };
+      },
+      findUnique: async ({ where }: any) => {
+        const found = where.confirmationIdHash
+          ? orderConfirmations.find(
+              (c) => c.confirmationIdHash === where.confirmationIdHash,
+            )
+          : orderConfirmations.find((c) => c.id === where.id);
+        return found ? { ...found } : null;
+      },
+      updateMany: async ({ where, data }: any) => {
+        let count = 0;
+        for (const row of orderConfirmations) {
+          if (matchesWhere(row, where)) {
+            Object.assign(row, data);
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    },
     $queryRaw: async () => [],
     $transaction: async (fn: (tx: any) => Promise<unknown>) => fn(client),
     $disconnect: async () => undefined,
@@ -322,12 +385,18 @@ export function createFakePrisma() {
       dishes.length = 0;
       carts.length = 0;
       cartItems.length = 0;
+      orders.length = 0;
+      orderItems.length = 0;
+      orderConfirmations.length = 0;
     },
     __users: users,
     __profiles: profiles,
     __sessions: sessions,
     __restaurants: restaurants,
     __dishes: dishes,
+    __orders: orders,
+    __orderItems: orderItems,
+    __orderConfirmations: orderConfirmations,
   };
 
   return client;

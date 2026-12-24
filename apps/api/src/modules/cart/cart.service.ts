@@ -30,7 +30,7 @@ const EMPTY_CART: CartResponse = {
  * declared allergens in the dataset are not proof of safety for a
  * real allergy, they simply declare none.
  */
-function assertDishAllowedForProfile(
+export function assertDishAllowedForProfile(
   diet: string,
   profileAllergens: string[],
   dish: { vegType: string; jainFriendly: boolean; allergens: string[] },
