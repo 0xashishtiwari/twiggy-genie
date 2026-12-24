@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { prisma } from "../../config/database";
 import { getEnv, parseDurationMs } from "../../config/env";
 import { ApiError } from "../../utils/api-error";
+import { withDbRetry } from "../../utils/db-retry";
 import { hashToken } from "../../utils/token-hash";
 import {
   toProfileResponse,
@@ -35,7 +36,7 @@ function isUniqueViolation(err: unknown): boolean {
   );
 }
 
-export async function signup(input: SignupInput): Promise<MeResponse> {
+async function signupOnce(input: SignupInput): Promise<MeResponse> {
   const existing = await prisma.user.findUnique({
     where: { email: input.email },
   });
@@ -78,6 +79,16 @@ export async function signup(input: SignupInput): Promise<MeResponse> {
 }
 
 /**
+ * Signup is retried on transient connection errors (for example a
+ * sleeping Neon compute waking up). Connection failures happen before
+ * the transaction, so retrying cannot create duplicate accounts; the
+ * unique-email check inside also guards the retry path.
+ */
+export async function signup(input: SignupInput): Promise<MeResponse> {
+  return withDbRetry(() => signupOnce(input));
+}
+
+/**
  * Creates a server-side session row, then signs a short-lived JWT that
  * references it. Only the SHA-256 hash of the JWT is stored, so logout
  * can revoke the session and the middleware can reject a copied token
@@ -105,7 +116,7 @@ async function issueWebSession(userId: string): Promise<IssuedSession> {
   return { token, sessionId: session.id, expiresAt };
 }
 
-export async function login(
+async function loginOnce(
   input: LoginInput,
 ): Promise<{ session: IssuedSession; data: MeResponse }> {
   const user = await prisma.user.findUnique({
@@ -133,6 +144,12 @@ export async function login(
   };
 }
 
+export async function login(
+  input: LoginInput,
+): Promise<{ session: IssuedSession; data: MeResponse }> {
+  return withDbRetry(() => loginOnce(input));
+}
+
 export async function logout(sessionId: string): Promise<void> {
   await prisma.authSession.update({
     where: { id: sessionId },
@@ -141,10 +158,12 @@ export async function logout(sessionId: string): Promise<void> {
 }
 
 export async function getCurrentUser(userId: string): Promise<MeResponse> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { profile: true },
-  });
+  const user = await withDbRetry(() =>
+    prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true },
+    }),
+  );
   if (!user || !user.profile) {
     throw ApiError.notFound("User profile not found");
   }

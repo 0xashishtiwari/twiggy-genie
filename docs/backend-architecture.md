@@ -91,3 +91,22 @@ Restaurant/menu APIs, dataset seeding, cart/checkout/orders logic, MCP
 server, LangGraph agent, Gemini integration, Google OAuth. The schema and
 auth layers above are shaped so those modules can be added without
 restructuring authentication.
+
+## Troubleshooting: database connection (P1001)
+
+`Can't reach database server at ...:5432` means the API could not open a
+TCP connection to Postgres at all. Common causes with Neon:
+
+1. **Compute suspended.** Free-tier computes sleep when idle and the
+   first connection wakes them, which can exceed the default timeout.
+   The client now sets `connect_timeout=30` automatically, and signup,
+   login, and profile reads retry transient connection errors
+   (`src/utils/db-retry.ts`). Persistent failures return a clean
+   `503` ("Database is temporarily unavailable") instead of a 500.
+2. **Pooler endpoint.** Pooled hosts (`-pooler` in the hostname) get
+   `pgbouncer=true` automatically. For migrations, prefer the direct
+   (non-pooler) connection string from the Neon console.
+3. **Network/DNS.** Verify reachability from the machine running the
+   API, for example:
+   `Test-NetConnection <host> -Port 5432` (PowerShell) or
+   `pnpm --filter api exec prisma migrate status`.

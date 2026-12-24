@@ -1,6 +1,7 @@
 import type { Diet, User, UserProfile } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { ApiError } from "../../utils/api-error";
+import { withDbRetry } from "../../utils/db-retry";
 import type { DietInput, UpdateProfileInput } from "./user.validation";
 
 export interface UserResponse {
@@ -67,10 +68,12 @@ export interface MeResponse {
 }
 
 async function loadMe(userId: string): Promise<MeResponse> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { profile: true },
-  });
+  const user = await withDbRetry(() =>
+    prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true },
+    }),
+  );
   if (!user || !user.profile) {
     throw ApiError.notFound("User profile not found");
   }

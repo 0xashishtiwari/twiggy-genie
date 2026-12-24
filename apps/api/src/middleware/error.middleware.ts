@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import { ApiError } from "../utils/api-error";
+import { isDbConnectionError } from "../utils/db-retry";
 
 export function notFoundHandler(req: Request, res: Response): void {
   res.status(404).json({
@@ -45,6 +46,18 @@ export function errorHandler(
       success: false,
       message: err.message,
       ...(err.code ? { code: err.code } : {}),
+    });
+    return;
+  }
+
+  if (isDbConnectionError(err)) {
+    const firstLine =
+      err instanceof Error ? err.message.split("\n")[0] : String(err);
+    console.error("[api] Database connection failed:", firstLine);
+    res.status(503).json({
+      success: false,
+      message:
+        "Database is temporarily unavailable. Please try again in a moment.",
     });
     return;
   }

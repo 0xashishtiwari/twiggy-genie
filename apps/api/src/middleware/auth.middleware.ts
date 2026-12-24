@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { prisma } from "../config/database";
 import { getEnv } from "../config/env";
 import { ApiError } from "../utils/api-error";
+import { withDbRetry } from "../utils/db-retry";
 import { asyncHandler } from "../utils/async-handler";
 import { hashToken, tokenHashMatches } from "../utils/token-hash";
 
@@ -86,9 +87,11 @@ export const authenticate = asyncHandler(
       throw ApiError.unauthorized("Session is no longer valid");
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: session.userId },
-    });
+    const user = await withDbRetry(() =>
+      prisma.user.findUnique({
+        where: { id: session.userId },
+      }),
+    );
     if (!user) {
       throw ApiError.unauthorized("Session is no longer valid");
     }
@@ -125,9 +128,11 @@ export const authenticateEvalToken = asyncHandler(
       throw ApiError.unauthorized("Invalid or expired token");
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: session.userId },
-    });
+    const user = await withDbRetry(() =>
+      prisma.user.findUnique({
+        where: { id: session.userId },
+      }),
+    );
     if (!user) {
       throw ApiError.unauthorized("Invalid or expired token");
     }
