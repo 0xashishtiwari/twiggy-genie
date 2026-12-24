@@ -9,10 +9,101 @@ import { randomUUID } from "node:crypto";
  * validation, hashing, session, and middleware logic all run for real
  * without needing a live Postgres in CI.
  */
+function matchesValue(rowVal: unknown, cond: unknown): boolean {
+  if (cond !== null && typeof cond === "object" && !Array.isArray(cond)) {
+    const c = cond as Record<string, unknown>;
+    if ("equals" in c) {
+      return c["mode"] === "insensitive" &&
+        typeof rowVal === "string" &&
+        typeof c["equals"] === "string"
+        ? rowVal.toLowerCase() === c["equals"].toLowerCase()
+        : rowVal === c["equals"];
+    }
+    if ("contains" in c) {
+      const hay = String(rowVal ?? "");
+      const needle = String(c["contains"]);
+      return c["mode"] === "insensitive"
+        ? hay.toLowerCase().includes(needle.toLowerCase())
+        : hay.includes(needle);
+    }
+    if ("gte" in c) return Number(rowVal) >= Number(c["gte"]);
+    if ("lte" in c) return Number(rowVal) <= Number(c["lte"]);
+    if ("hasNot" in c)
+      return Array.isArray(rowVal) && !rowVal.includes(c["hasNot"]);
+    if ("has" in c)
+      return Array.isArray(rowVal) && rowVal.includes(c["has"]);
+    return true;
+  }
+  return rowVal === cond || String(rowVal) === String(cond);
+}
+
+function matchesWhere(row: any, where: any): boolean {
+  if (!where) return true;
+  for (const [key, cond] of Object.entries(where)) {
+    if (key === "AND") {
+      const subs = cond as any[];
+      if (!subs.every((sub) => matchesWhere(row, sub))) return false;
+      continue;
+    }
+    if (key === "NOT") {
+      if (matchesWhere(row, cond)) return false;
+      continue;
+    }
+    if (!matchesValue(row[key], cond)) return false;
+  }
+  return true;
+}
+
+function sortRows(rows: any[], orderBy: any): any[] {
+  const specs = Array.isArray(orderBy) ? orderBy : orderBy ? [orderBy] : [];
+  return [...rows].sort((a, b) => {
+    for (const spec of specs) {
+      for (const [field, dir] of Object.entries(spec)) {
+        const av = a[field];
+        const bv = b[field];
+        let cmp = 0;
+        if (typeof av === "number" && typeof bv === "number") cmp = av - bv;
+        else cmp = String(av).localeCompare(String(bv));
+        if (cmp !== 0) return dir === "desc" ? -cmp : cmp;
+      }
+    }
+    return 0;
+  });
+}
+
+function applyList(rows: any[], args: any): any[] {
+  const filtered = rows.filter((r) => matchesWhere(r, args?.where));
+  const sorted = sortRows(filtered, args?.orderBy);
+  const skip = args?.skip ?? 0;
+  return sorted.slice(skip, skip + (args?.take ?? filtered.length));
+}
+
+function catalogueModel(rows: any[]) {
+  return {
+    findMany: async (args: any) => applyList(rows, args),
+    count: async ({ where }: any = {}) =>
+      rows.filter((r) => matchesWhere(r, where)).length,
+    findUnique: async ({ where }: any) =>
+      rows.find((r) => r.id === where.id) ?? null,
+    upsert: async ({ where, create, update }: any) => {
+      const idx = rows.findIndex((r) => r.id === where.id);
+      if (idx >= 0) {
+        rows[idx] = { ...rows[idx], ...update };
+        return rows[idx];
+      }
+      const row = { ...create };
+      rows.push(row);
+      return row;
+    },
+  };
+}
+
 export function createFakePrisma() {
   const users: any[] = [];
   const profiles: any[] = [];
   const sessions: any[] = [];
+  const restaurants: any[] = [];
+  const dishes: any[] = [];
 
   const withProfile = (user: any, include?: { profile?: boolean }) => {
     if (!user) return null;
@@ -107,16 +198,22 @@ export function createFakePrisma() {
         return { ...found };
       },
     },
+    restaurant: catalogueModel(restaurants),
+    dish: catalogueModel(dishes),
     $transaction: async (fn: (tx: any) => Promise<unknown>) => fn(client),
     $disconnect: async () => undefined,
     __reset: () => {
       users.length = 0;
       profiles.length = 0;
       sessions.length = 0;
+      restaurants.length = 0;
+      dishes.length = 0;
     },
     __users: users,
     __profiles: profiles,
     __sessions: sessions,
+    __restaurants: restaurants,
+    __dishes: dishes,
   };
 
   return client;

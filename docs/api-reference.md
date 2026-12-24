@@ -112,6 +112,54 @@ Present the token as `Authorization: Bearer <token>`; a future MCP server
 resolves it to the created user through `authenticateEvalToken`. Never
 send a user ID with it: identity comes from the token record only.
 
+## Restaurants
+
+Catalogue data is seeded from the root `/dataset` files; IDs (`R001`,
+`D0001`, ...) are preserved exactly.
+
+### GET /api/restaurants
+
+Query parameters (all optional):
+
+| Parameter | Meaning |
+|---|---|
+| `page` / `limit` | Pagination (default 1 / 20, max limit 100) |
+| `search` | Case-insensitive substring match on name |
+| `city` | Case-insensitive exact match (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune) |
+| `cuisine` | Case-insensitive exact match |
+| `minRating` | Minimum rating, 0 to 5 |
+| `priceBand` | 1 to 4 |
+| `isOpen` | `true` / `false` availability filter |
+
+Returns `{ items, page, limit, total, totalPages }`. Each item includes
+`isOpen` and an `isAvailable` alias with the same value.
+
+### GET /api/restaurants/:restaurantId
+
+Returns one restaurant, or `404` when it does not exist.
+
+## Menu and dishes
+
+### GET /api/restaurants/:restaurantId/menu
+
+Returns that restaurant's dishes (highest rated first), or `404` when the
+restaurant does not exist. Filters: `vegType` (`veg | egg | nonveg`),
+`jainFriendly` (`true | false`), `spiceLevel` (0-5), `maxPrice`,
+`allergen` (exclude dishes declaring this allergen), `excludeAllergens`
+(comma-separated list). Note: dishes with an empty allergen list in the
+dataset declare no allergens; empty metadata must never be treated as
+proof a dish is safe for a real allergy.
+
+### GET /api/dishes
+
+Search across the catalogue. Parameters: `q` (name substring), plus all
+menu filters above including `restaurantId`. Paginated like restaurants.
+
+### GET /api/dishes/:dishId
+
+Returns one dish, or `404` when it does not exist. `price` is a number
+(rupees), `vegType` is `veg | egg | nonveg`.
+
 ## Errors
 
 | Status | Meaning |
