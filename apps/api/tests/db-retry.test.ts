@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { normalizeDatabaseUrl } from "../src/config/database";
 import { errorHandler } from "../src/middleware/error.middleware";
@@ -80,6 +81,29 @@ describe("errorHandler database mapping", () => {
       success: false,
       message:
         "Database is temporarily unavailable. Please try again in a moment.",
+    });
+  });
+
+  it("maps a missing table (P2021) to a 503 setup hint", () => {
+    const status = vi.fn().mockReturnThis();
+    const json = vi.fn().mockReturnThis();
+    const res = { status, json } as unknown as Response;
+    const err = new Prisma.PrismaClientKnownRequestError(
+      "The table `public.User` does not exist in the current database.",
+      {
+        code: "P2021",
+        clientVersion: "6.19.3",
+        meta: { modelName: "User", table: "public.User" },
+      },
+    );
+
+    errorHandler(err, {} as Request, res, vi.fn() as NextFunction);
+
+    expect(status).toHaveBeenCalledWith(503);
+    expect(json).toHaveBeenCalledWith({
+      success: false,
+      message:
+        "Database tables are not set up yet. Run prisma migrate deploy and try again.",
     });
   });
 });

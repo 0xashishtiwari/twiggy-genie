@@ -63,6 +63,14 @@ export function errorHandler(
   }
 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === "P2021") {
+      res.status(503).json({
+        success: false,
+        message:
+          "Database tables are not set up yet. Run prisma migrate deploy and try again.",
+      });
+      return;
+    }
     if (err.code === "P2002") {
       res.status(409).json({
         success: false,
