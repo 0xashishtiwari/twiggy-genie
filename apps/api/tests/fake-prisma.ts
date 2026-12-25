@@ -32,8 +32,7 @@ function matchesValue(rowVal: unknown, cond: unknown): boolean {
     if ("lte" in c) return Number(rowVal) <= Number(c["lte"]);
     if ("hasNot" in c)
       return Array.isArray(rowVal) && !rowVal.includes(c["hasNot"]);
-    if ("has" in c)
-      return Array.isArray(rowVal) && rowVal.includes(c["has"]);
+    if ("has" in c) return Array.isArray(rowVal) && rowVal.includes(c["has"]);
     return true;
   }
   return rowVal === cond || String(rowVal) === String(cond);
@@ -112,6 +111,7 @@ export function createFakePrisma() {
   const orderItems: any[] = [];
   const orderConfirmations: any[] = [];
   const orderStatusHistories: any[] = [];
+  const conversations: any[] = [];
 
   const withProfile = (user: any, include?: { profile?: boolean }) => {
     if (!user) return null;
@@ -445,6 +445,29 @@ export function createFakePrisma() {
         return { count };
       },
     },
+    conversation: {
+      create: async ({ data }: any) => {
+        const row = {
+          id: randomUUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          ...data,
+        };
+        conversations.push(row);
+        return { ...row };
+      },
+      findUnique: async ({ where }: any) => {
+        const found = conversations.find((c) => c.id === where.id);
+        return found ? { ...found } : null;
+      },
+      update: async ({ where, data }: any) => {
+        const found = conversations.find((c) => c.id === where.id);
+        if (!found) throw new Error("Conversation not found");
+        Object.assign(found, data);
+        found.updatedAt = new Date();
+        return { ...found };
+      },
+    },
     $queryRaw: async () => [],
     $transaction: async (fn: (tx: any) => Promise<unknown>) => fn(client),
     $disconnect: async () => undefined,
@@ -460,6 +483,7 @@ export function createFakePrisma() {
       orderItems.length = 0;
       orderConfirmations.length = 0;
       orderStatusHistories.length = 0;
+      conversations.length = 0;
     },
     __users: users,
     __profiles: profiles,
@@ -470,6 +494,7 @@ export function createFakePrisma() {
     __orderItems: orderItems,
     __orderConfirmations: orderConfirmations,
     __orderStatusHistories: orderStatusHistories,
+    __conversations: conversations,
   };
 
   return client;
