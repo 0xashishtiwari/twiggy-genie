@@ -6,6 +6,7 @@ import {
   errorHandler,
   notFoundHandler,
 } from "./middleware/error.middleware";
+import { createMcpRouter } from "./modules/mcp/mcp.transport";
 import { apiRoutes } from "./routes";
 
 function requestLogger(req: Request, res: Response, next: NextFunction): void {
@@ -43,6 +44,10 @@ export function createApp() {
   });
 
   app.use("/api", apiRoutes);
+  // MCP Streamable HTTP endpoint (POST/GET/DELETE /mcp). Mounted
+  // outside /api per the MCP contract; authentication is enforced by
+  // the MCP router itself.
+  app.use("/mcp", createMcpRouter());
   app.use(notFoundHandler);
   app.use(errorHandler);
 
