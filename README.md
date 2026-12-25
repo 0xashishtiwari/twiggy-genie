@@ -111,16 +111,16 @@ The MCP server exposes Twiggy's commerce operations to compatible AI clients.
 
 **Available MCP tools:**
 
-| Tool | Description |
-|---|---|
-| `search_restaurants` | Query Twiggy's restaurant catalogue |
-| `get_menu` | Retrieve a restaurant's menu |
-| `add_to_cart` | Add selected dishes to a user's cart |
-| `view_cart` | Retrieve the current cart |
-| `preview_order` | Generate a validated order preview |
-| `place_order` | Place an explicitly approved order |
-| `track_order` | Retrieve order status |
-| `cancel_order` | Cancel an eligible order |
+| Tool                 | Description                          |
+| -------------------- | ------------------------------------ |
+| `search_restaurants` | Query Twiggy's restaurant catalogue  |
+| `get_menu`           | Retrieve a restaurant's menu         |
+| `add_to_cart`        | Add selected dishes to a user's cart |
+| `view_cart`          | Retrieve the current cart            |
+| `preview_order`      | Generate a validated order preview   |
+| `place_order`        | Place an explicitly approved order   |
+| `track_order`        | Retrieve order status                |
+| `cancel_order`       | Cancel an eligible order             |
 
 **MCP implementation requirements:**
 
@@ -149,6 +149,8 @@ It uses the same MCP tools exposed to external AI assistants.
 - Order tracking.
 
 The agent coordinates the workflow, while the commerce backend enforces business rules and authorization.
+
+**Implementation:** LangChain.js + LangGraph.js in `apps/api/src/modules/agent/`, using `@langchain/mcp-adapters` 2.x to call the MCP server with the signed-in user's own bearer token (request-scoped adapters, closed after each request). Gemini (`GEMINI_API_KEY`/`GEMINI_MODEL`, default `gemini-3.5-flash-lite`) provides structured intent extraction with a deterministic heuristic fallback; a LangGraph graph (per-thread Postgres checkpointing) drives discovery, cart, checkout preview, tracking and cancellation through MCP tools. `place_order` is never exposed to the LLM: checkout pauses on a LangGraph interrupt after `preview_order`, and only an authenticated `POST /api/agent/approve` call (with the separate high-value confirmation above ₹2,000) resumes it into deterministic placement. Streaming chat is `POST /api/agent/chat` (SSE). See `apps/api/src/modules/agent/README.md`.
 
 ## Safety and Reliability
 
@@ -186,19 +188,19 @@ Order status transitions are managed by the backend simulator.
 
 ## Technology Stack
 
-| Layer | Technology |
-|---|---|
-| Frontend | Next.js, React, TypeScript |
-| Styling | Tailwind CSS, shadcn/ui |
-| Backend | Node.js, Express 5 |
-| Database | PostgreSQL |
-| ORM | Prisma |
-| AI orchestration | LangGraph.js |
-| AI model | Gemini |
-| AI integration | Model Context Protocol |
-| Validation | Zod |
-| Monorepo | Turborepo, pnpm |
-| Testing | Vitest, Supertest, MCP Inspector |
+| Layer            | Technology                       |
+| ---------------- | -------------------------------- |
+| Frontend         | Next.js, React, TypeScript       |
+| Styling          | Tailwind CSS, shadcn/ui          |
+| Backend          | Node.js, Express 5               |
+| Database         | PostgreSQL                       |
+| ORM              | Prisma                           |
+| AI orchestration | LangGraph.js                     |
+| AI model         | Gemini                           |
+| AI integration   | Model Context Protocol           |
+| Validation       | Zod                              |
+| Monorepo         | Turborepo, pnpm                  |
+| Testing          | Vitest, Supertest, MCP Inspector |
 
 ## Project Structure
 
@@ -275,16 +277,29 @@ The evaluation suite targets at least 25 end-to-end scenarios.
 
 **Evaluation metrics:**
 
-| Metric | Purpose |
-|---|---|
-| Task success rate | Measures successful completion of user requests |
-| Dietary violations | Detects incorrect dietary selections |
-| Allergen violations | Measures allergen safety failures |
-| Tool calls | Measures tool usage efficiency |
-| Response latency | Measures end-to-end execution time |
-| AI API cost | Measures model usage cost |
+| Metric              | Purpose                                         |
+| ------------------- | ----------------------------------------------- |
+| Task success rate   | Measures successful completion of user requests |
+| Dietary violations  | Detects incorrect dietary selections            |
+| Allergen violations | Measures allergen safety failures               |
+| Tool calls          | Measures tool usage efficiency                  |
+| Response latency    | Measures end-to-end execution time              |
+| AI API cost         | Measures model usage cost                       |
 
 Evaluation scenarios cover normal orders, dietary restrictions, allergens, budget constraints, ambiguous requests, unavailable items and order confirmation flows.
+
+**Running evaluations:**
+
+```bash
+pnpm --filter api exec tsx prisma/seed.ts   # seed catalogue (idempotent)
+pnpm --filter api dev                        # terminal A (bulk runs: NODE_ENV=test)
+pnpm --filter api run eval                   # terminal B: all 40 intents
+pnpm --filter api run eval -- --ids=1,4,5,12 # subset
+```
+
+Reports are written to `apps/api/src/modules/evaluation/results/` (JSON + Markdown). The runner is deterministic — real backend and MCP execution with a fixed executor policy, no LLM — so estimated AI cost is $0; deterministic backend tests in `apps/api/tests/` cover the token contract, dietary/allergen enforcement, checkout expiry and user isolation separately.
+
+First recorded live run (development-mode server): 17/40 passed with 0 dietary and 0 allergen violations; intents 21–40 were blocked by the `POST /api/eval/token` rate limit (20 requests/15 min/IP), which is why bulk runs use a `NODE_ENV=test` server. Intents 1, 5, 20 and 34 are infeasible in the dataset under a literal preview-total reading of `max_total` (see `apps/api/src/modules/evaluation/README.md` for the evidence and per-intent results).
 
 ## Development Roadmap
 
@@ -299,12 +314,12 @@ Evaluation scenarios cover normal orders, dietary restrictions, allergens, budge
 - [ ] Order lifecycle simulator
 - [ ] Streamable HTTP MCP server
 - [ ] Implementation of all eight MCP tools
-- [ ] Genie AI agent using MCP tools
-- [ ] Multi-turn conversations and clarification
+- [x] Genie AI agent using MCP tools
+- [x] Multi-turn conversations and clarification
 - [ ] Dietary and allergen guardrails
 - [ ] Streaming chat interface
 - [ ] External MCP client integration
-- [ ] Evaluation across 25+ scenarios
+- [x] Evaluation across 25+ scenarios
 - [ ] Deployment and documentation
 
 ## Project Vision
