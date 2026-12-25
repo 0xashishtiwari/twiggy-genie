@@ -9,12 +9,22 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   JWT_SECRET: z
     .string()
-    .min(32, "JWT_SECRET must be at least 32 characters. Use a long random value."),
+    .min(
+      32,
+      "JWT_SECRET must be at least 32 characters. Use a long random value.",
+    ),
   PORT: z.coerce.number().int().positive().default(5000),
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
   WEB_URL: z.string().url().default("http://localhost:3000"),
   JWT_EXPIRES_IN: z.string().min(1).default("15m"),
   EVAL_TOKEN_EXPIRES_DAYS: z.coerce.number().int().positive().default(7),
+  // Genie agent: Gemini is optional (the agent falls back to a
+  // deterministic heuristic extractor without a key).
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+  MCP_SERVER_URL: z.string().url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

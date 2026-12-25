@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { agentRoutes } from "../modules/agent/routes/agent.routes";
 import { authRoutes } from "../modules/auth/auth.routes";
 import { cartRoutes } from "../modules/cart/cart.routes";
 import { checkoutRoutes } from "../modules/checkout/checkout.routes";
@@ -17,4 +18,5 @@ apiRoutes.use("/cart", cartRoutes);
 apiRoutes.use("/checkout", checkoutRoutes);
 apiRoutes.use("/orders", orderRoutes);
 apiRoutes.use("/restaurants", restaurantRoutes);
+apiRoutes.use("/agent", agentRoutes);
 apiRoutes.use("/", menuRoutes);

@@ -1,0 +1,156 @@
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { getAgentConfig, type AgentConfig } from "./agent.config";
+import {
+  getPostgresCheckpointer,
+  type AgentCheckpointer,
+} from "./agent.checkpointer";
+import { buildAgentGraph } from "./agent.graph";
+import { buildExtractionPrompt, buildResponsePrompt } from "./agent.prompts";
+import { createAgentService, type AgentService } from "./agent.service";
+import {
+  intentExtractionSchema,
+  type AgentLlm,
+  type IntentExtraction,
+} from "./agent.types";
+import {
+  createMcpAdapterToolFactory,
+  type McpToolFactory,
+} from "./services/mcp-client.service";
+
+/**
+ * Per-million-token USD rates for cost estimation. Empty until
+ * verified against current Gemini pricing — estimateGeminiCostUsd
+ * returns null (unknown) rather than guessing. Token usage itself
+ * is always recorded when the provider reports it.
+ */
+const GEMINI_PRICE_PER_MTOK: Record<
+  string,
+  { input: number; output: number }
+> = {};
+
+export function estimateGeminiCostUsd(
+  model: string,
+  usage: { inputTokens: number; outputTokens: number },
+): number | null {
+  const rates = GEMINI_PRICE_PER_MTOK[model];
+  if (!rates) return null;
+  return (
+    (usage.inputTokens / 1_000_000) * rates.input +
+    (usage.outputTokens / 1_000_000) * rates.output
+  );
+}
+
+function contentText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((block) =>
+        block !== null &&
+        typeof block === "object" &&
+        "text" in block &&
+        typeof (block as { text: unknown }).text === "string"
+          ? (block as { text: string }).text
+          : "",
+      )
+      .join("");
+  }
+  return "";
+}
+
+/**
+ * Production LLM: Gemini via LangChain structured output for intent
+ * extraction, plain generation for response phrasing. Any failure
+ * returns null so nodes fall back to heuristic/template behavior.
+ */
+export class GeminiAgentLlm implements AgentLlm {
+  readonly modelName: string;
+  private readonly model: ChatGoogleGenerativeAI;
+  private lastUsage: { inputTokens: number; outputTokens: number } | null =
+    null;
+
+  constructor(apiKey: string, modelName: string) {
+    this.modelName = modelName;
+    this.model = new ChatGoogleGenerativeAI({
+      model: modelName,
+      apiKey,
+      temperature: 0.2,
+    });
+  }
+
+  async extractIntent(input: {
+    history: string[];
+    message: string;
+    stateFactsJson: string;
+  }): Promise<IntentExtraction | null> {
+    try {
+      const structured = this.model.withStructuredOutput(
+        intentExtractionSchema,
+      );
+      const output: unknown = await structured.invoke(
+        buildExtractionPrompt(input),
+      );
+      const parsed = intentExtractionSchema.safeParse(output);
+      return parsed.success ? parsed.data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async generateResponse(input: { factsJson: string }): Promise<string | null> {
+    try {
+      const result = await this.model.invoke(
+        buildResponsePrompt(input.factsJson),
+      );
+      const usage = (
+        result as {
+          usage_metadata?: { input_tokens?: number; output_tokens?: number };
+        }
+      ).usage_metadata;
+      if (usage) {
+        this.lastUsage = {
+          inputTokens: usage.input_tokens ?? 0,
+          outputTokens: usage.output_tokens ?? 0,
+        };
+      }
+      const text = contentText(result.content).trim();
+      return text.length > 0 ? text : null;
+    } catch {
+      return null;
+    }
+  }
+
+  getLastUsage(): { inputTokens: number; outputTokens: number } | null {
+    return this.lastUsage;
+  }
+}
+
+export function createGeminiLlm(config: AgentConfig): AgentLlm | null {
+  if (config.geminiApiKey === null) return null;
+  return new GeminiAgentLlm(config.geminiApiKey, config.geminiModel);
+}
+
+export interface AgentModuleDeps {
+  llm?: AgentLlm | null;
+  checkpointer?: AgentCheckpointer;
+  mcpToolsFactory?: McpToolFactory;
+}
+
+export async function createAgentModule(
+  deps: AgentModuleDeps = {},
+): Promise<AgentService> {
+  const config = getAgentConfig();
+  const llm = deps.llm !== undefined ? deps.llm : createGeminiLlm(config);
+  const checkpointer = deps.checkpointer ?? (await getPostgresCheckpointer());
+  const graph = buildAgentGraph(checkpointer);
+  const mcpToolsFactory =
+    deps.mcpToolsFactory ?? createMcpAdapterToolFactory(config.mcpUrl);
+  return createAgentService({ graph, mcpToolsFactory, llm });
+}
+
+let singleton: Promise<AgentService> | undefined;
+
+/** Lazily-initialized production service used by the HTTP routes. */
+export function getAgentService(): Promise<AgentService> {
+  singleton ??= createAgentModule();
+  return singleton;
+}
