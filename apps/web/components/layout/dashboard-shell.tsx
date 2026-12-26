@@ -11,7 +11,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Plus, ShieldCheck, ShoppingBag, Sparkles } from "lucide-react";
+import { Menu, ShoppingBag, Sparkles } from "lucide-react";
 import type { Conversation, Dish, Order, Restaurant } from "@/lib/types";
 import { fetchDishes, fetchRestaurants } from "@/lib/api/catalogue";
 import { getApiErrorMessage } from "@/lib/api/errors";
@@ -363,53 +363,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
           {/* Desktop chat header */}
           {view === "chat" ? (
-            <div className="hidden items-center gap-3.5 px-7 pb-2 pt-5 lg:flex">
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-forest text-white shadow-[0_4px_16px_rgba(47,74,58,0.35)] ring-2 ring-border"
-                aria-hidden
-              >
-                <Sparkles className="size-[18px]" />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-bold tracking-tight text-foreground">
-                  {chat.activeConversationId === "new"
-                    ? "New conversation"
-                    : (chat.conversations.find(
-                        (c) => c.id === chat.activeConversationId,
-                      )?.title ?? "Conversation")}
-                </p>
-                {selectedRestaurant ? (
-                  <p className="flex items-center gap-1.5 pt-0.5 text-[12px] text-muted-foreground">
-                    <span className="inline-flex max-w-[320px] items-center gap-1.5 truncate rounded-full bg-accent-soft px-2.5 py-1 font-semibold text-accent">
-                      <ShoppingBag className="size-3 shrink-0" aria-hidden />
-                      <span className="truncate">
-                        Ordering from {selectedRestaurant.name}
-                        {selectedRestaurant.etaMinutes
-                          ? ` · arrives in ${selectedRestaurant.etaMinutes}`
-                          : ""}
-                      </span>
-                    </span>
-                  </p>
-                ) : (
-                  <p className="flex items-center gap-1.5 pt-0.5 text-[12px] text-muted-foreground">
-                    <ShieldCheck
-                      className="size-3.5 shrink-0 text-accent"
-                      aria-hidden
-                    />
-                    Genie finds it, you approve it. Nothing is ordered
-                    automatically.
-                  </p>
-                )}
-              </div>
-              <div className="ml-auto flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleNewChat}
-                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-[13px] font-semibold text-foreground shadow-soft transition hover:border-accent/50 hover:bg-accent-soft/70 hover:text-accent-dark active:scale-[0.98]"
-                >
-                  <Plus className="size-4" aria-hidden />
-                  New chat
-                </button>
+            <div className="hidden items-center justify-end px-7 pt-4 lg:flex xl:hidden">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setCartOpen(true)}
