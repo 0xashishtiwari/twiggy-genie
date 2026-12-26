@@ -12,7 +12,10 @@ export default function OrdersPage() {
     <div className="h-full overflow-y-auto">
       <OrdersView
         orders={app.orders}
-        onReorder={dashboard.handleReorder}
+        ordersLoading={app.ordersLoading}
+        ordersError={app.ordersError}
+        onRetryOrders={app.refetchOrders}
+        onReorder={(order) => void dashboard.handleReorder(order)}
         onNewChat={dashboard.handleNewChat}
       />
     </div>

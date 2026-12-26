@@ -122,7 +122,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isSigningUp: signupMutation.isPending,
       isLoggingOut: logoutMutation.isPending,
     }),
-    [meQuery.data, meQuery.isPending, loginMutation, signupMutation, logoutMutation],
+    [
+      meQuery.data,
+      meQuery.isPending,
+      loginMutation,
+      signupMutation,
+      logoutMutation,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

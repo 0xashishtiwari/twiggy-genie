@@ -116,6 +116,19 @@ export const AgentState = Annotation.Root({
     reducer: replace,
     default: () => null,
   }),
+  /** Dish ids from the most recent recommendation/menu event, in shown order. */
+  lastRecommendedDishIds: Annotation<string[]>({
+    reducer: replace,
+    default: () => [],
+  }),
+  profileLatitude: Annotation<number | null>({
+    reducer: replace,
+    default: () => null,
+  }),
+  profileLongitude: Annotation<number | null>({
+    reducer: replace,
+    default: () => null,
+  }),
 });
 
 export type AgentStateType = typeof AgentState.State;

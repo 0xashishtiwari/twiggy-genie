@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type {
   ChatMessage,
   Conversation,
@@ -8,40 +9,146 @@ import type {
   Restaurant,
   ToolStep,
 } from "@/lib/types";
-import { runChatEngine } from "@/lib/services/chat-engine";
-import { useApp } from "@/lib/store/app-context";
-import { delay, prefersReducedMotion, uid } from "@/lib/utils";
+import {
+  approveAgentOrder,
+  streamAgentChat,
+  type AgentServerEvent,
+} from "@/lib/api/agent";
+import { ApiClientError, getApiErrorMessage } from "@/lib/api/errors";
+import { mapDish, mapRestaurant } from "@/lib/api/catalogue";
+import type { BackendDish, BackendRestaurant } from "@/lib/api/types";
+import { useAuth } from "@/lib/store/auth-context";
+import { uid } from "@/lib/utils";
 
-interface UseChatOptions {
-  restaurants: Restaurant[];
-  dishes: Dish[];
-  onRequestPreview: () => void;
+const TOOL_LABELS: Record<string, string> = {
+  search_restaurants: "Searching restaurants",
+  get_menu: "Checking the menu",
+  add_to_cart: "Adding to your cart",
+  view_cart: "Checking your cart",
+  preview_order: "Preparing your order preview",
+  place_order: "Placing your order",
+  track_order: "Tracking your order",
+  cancel_order: "Cancelling your order",
+};
+
+const NODE_LABELS: Record<string, string> = {
+  understand_request: "Understanding your request",
+  validate_context: "Checking your preferences",
+  tool_execution: "Working on it",
+  checkout_preview: "Preparing your order preview",
+  approval: "Waiting for your approval",
+  order_placement: "Placing your order",
+  response: "Wrapping up",
+};
+
+interface StoredThread {
+  localId: string;
+  backendThreadId: string;
+  title: string;
+  preview: string;
+  messages: ChatMessage[];
 }
 
-export function useChat({ restaurants, dishes, onRequestPreview }: UseChatOptions) {
-  const app = useApp();
+export function parseStoredThread(raw: string | null): StoredThread | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as StoredThread;
+    if (
+      typeof parsed.backendThreadId !== "string" ||
+      !Array.isArray(parsed.messages)
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function storageKey(userId: string): string {
+  return `twiggy-thread-${userId}`;
+}
+
+/** Persists the latest thread snapshot (without confirmation ids) for restore on reload. */
+export function serializeStoredThread(thread: StoredThread): string {
+  const messages = thread.messages.slice(-50).map((message) => ({
+    ...message,
+    preview: message.preview
+      ? { ...message.preview, confirmationId: undefined }
+      : message.preview,
+  }));
+  return JSON.stringify({ ...thread, messages });
+}
+
+export function useChat() {
+  const auth = useAuth();
+  const queryClient = useQueryClient();
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeConversationId, setActiveConversationId] = useState<string>("new");
+  const [activeConversationId, setActiveConversationId] = useState("new");
   const [isResponding, setIsResponding] = useState(false);
-  const lastDishIdsRef = useRef<string[]>([]);
-  const lastAddedDishIdRef = useRef<string | null>(null);
   const busyRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const activeIdRef = useRef(activeConversationId);
+  activeIdRef.current = activeConversationId;
+  const restoredForUserRef = useRef<string | null>(null);
 
-  // Keep a fresh snapshot for the engine without stale closures.
-  const snapshotRef = useRef({ cartItems: app.cartItems, selectedRestaurantId: app.selectedRestaurantId, vegOnly: app.user.vegOnly });
-  snapshotRef.current = {
-    cartItems: app.cartItems,
-    selectedRestaurantId: app.selectedRestaurantId,
-    vegOnly: app.user.vegOnly,
-  };
+  const userId = auth.user?.user.id ?? null;
 
-  const commitMessage = useCallback(
-    (conversationId: string, message: ChatMessage) => {
+  // Restore the most recent server thread for this user (if any) so
+  // reopening the chat continues the same LangGraph conversation.
+  useEffect(() => {
+    if (!userId || restoredForUserRef.current === userId) return;
+    restoredForUserRef.current = userId;
+    try {
+      const stored = parseStoredThread(
+        window.localStorage.getItem(storageKey(userId)),
+      );
+      if (stored) {
+        const restored: Conversation = {
+          id: stored.localId,
+          backendThreadId: stored.backendThreadId,
+          title: stored.title,
+          preview: stored.preview,
+          updatedAtLabel: "Now",
+          messages: stored.messages,
+        };
+        setConversations([restored]);
+        setActiveConversationId(restored.id);
+      }
+    } catch {
+      // storage unavailable — start fresh
+    }
+  }, [userId]);
+
+  const persistThread = useCallback(
+    (conversation: Conversation) => {
+      if (!userId || !conversation.backendThreadId) return;
+      try {
+        window.localStorage.setItem(
+          storageKey(userId),
+          serializeStoredThread({
+            localId: conversation.id,
+            backendThreadId: conversation.backendThreadId,
+            title: conversation.title,
+            preview: conversation.preview,
+            messages: conversation.messages,
+          }),
+        );
+      } catch {
+        // quota / privacy mode — persistence is best-effort
+      }
+    },
+    [userId],
+  );
+
+  const patchConversation = useCallback(
+    (
+      conversationId: string,
+      patch: (conversation: Conversation) => Conversation,
+    ) => {
       setConversations((current) =>
         current.map((conv) =>
-          conv.id === conversationId
-            ? { ...conv, messages: [...conv.messages, message] }
-            : conv,
+          conv.id === conversationId ? patch(conv) : conv,
         ),
       );
     },
@@ -49,66 +156,28 @@ export function useChat({ restaurants, dishes, onRequestPreview }: UseChatOption
   );
 
   const patchMessage = useCallback(
-    (conversationId: string, messageId: string, patch: Partial<ChatMessage>) => {
-      setConversations((current) =>
-        current.map((conv) =>
-          conv.id === conversationId
-            ? {
-                ...conv,
-                messages: conv.messages.map((m) =>
-                  m.id === messageId ? { ...m, ...patch } : m,
-                ),
-              }
-            : conv,
+    (
+      conversationId: string,
+      messageId: string,
+      patch: Partial<ChatMessage>,
+    ) => {
+      patchConversation(conversationId, (conv) => ({
+        ...conv,
+        messages: conv.messages.map((m) =>
+          m.id === messageId ? { ...m, ...patch } : m,
         ),
-      );
+      }));
     },
-    [],
+    [patchConversation],
   );
 
-  const appendAssistantMessage = useCallback(
-    (content: string, suggestions?: string[]) => {
-      const message: ChatMessage = {
-        id: uid(),
-        role: "assistant",
-        content,
-        suggestions,
-        createdAt: Date.now(),
-      };
-      setConversations((current) =>
-        current.map((conv) =>
-          conv.id === activeConversationId
-            ? { ...conv, messages: [...conv.messages, message] }
-            : conv,
-        ),
-      );
-    },
-    [activeConversationId],
-  );
+  const invalidateCommerce = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["cart"] });
+    void queryClient.invalidateQueries({ queryKey: ["orders"] });
+  }, [queryClient]);
 
-  const newChat = useCallback(() => {
-    setActiveConversationId("new");
-    lastDishIdsRef.current = [];
-    busyRef.current = false;
-    setIsResponding(false);
-  }, []);
-
-  const selectConversation = useCallback(
-    (conversation: Conversation) => {
-      setConversations((current) =>
-        current.some((c) => c.id === conversation.id) ? current : [conversation, ...current],
-      );
-      setActiveConversationId(conversation.id);
-      const lastAssistant = [...conversation.messages].reverse().find((m) => m.role === "assistant");
-      if (lastAssistant?.dishes) {
-        lastDishIdsRef.current = lastAssistant.dishes.map((d) => d.id);
-      }
-    },
-    [],
-  );
-
-  const registerConversations = useCallback((list: Conversation[]) => {
-    setConversations((current) => (current.length === 0 ? list : current));
+  const stopStreaming = useCallback(() => {
+    abortRef.current?.abort();
   }, []);
 
   const sendMessage = useCallback(
@@ -118,9 +187,7 @@ export function useChat({ restaurants, dishes, onRequestPreview }: UseChatOption
       busyRef.current = true;
       setIsResponding(true);
 
-      const reduced = prefersReducedMotion();
-      let conversationId = activeConversationId;
-
+      let conversationId = activeIdRef.current;
       if (conversationId === "new") {
         conversationId = `conv-${uid()}`;
         const title = text.length > 42 ? `${text.slice(0, 42)}…` : text;
@@ -133,8 +200,6 @@ export function useChat({ restaurants, dishes, onRequestPreview }: UseChatOption
         };
         setConversations((current) => [fresh, ...current]);
         setActiveConversationId(conversationId);
-        // Let state settle before appending.
-        await delay(reduced ? 10 : 40);
       }
 
       const userMessage: ChatMessage = {
@@ -143,142 +208,386 @@ export function useChat({ restaurants, dishes, onRequestPreview }: UseChatOption
         content: text,
         createdAt: Date.now(),
       };
-      commitMessage(conversationId, userMessage);
-
-      const snap = snapshotRef.current;
-      const result = runChatEngine(text, {
-        dishes,
-        restaurants,
-        cartItems: snap.cartItems,
-        selectedRestaurantId: snap.selectedRestaurantId,
-        lastDishIds: lastDishIdsRef.current,
-        lastAddedDishId: lastAddedDishIdRef.current,
-        vegOnly: snap.vegOnly,
-      });
-
-      // Apply cart side effects after the tool steps play out.
-      const initialSteps: ToolStep[] = result.toolSteps.map((label, i) => ({
-        id: uid() + i,
-        label,
-        status: i === 0 ? "active" : "pending",
-      }));
-
       const assistantId = uid();
       const assistantPlaceholder: ChatMessage = {
         id: assistantId,
         role: "assistant",
         content: "",
-        toolSteps: initialSteps,
+        toolSteps: [],
         isStreaming: true,
         createdAt: Date.now(),
       };
-      commitMessage(conversationId, assistantPlaceholder);
+      patchConversation(conversationId, (conv) => ({
+        ...conv,
+        messages: [...conv.messages, userMessage, assistantPlaceholder],
+      }));
 
-      // Play tool steps sequentially.
-      for (let i = 0; i < initialSteps.length; i++) {
-        await delay(reduced ? 40 : 420);
-        setConversations((current) =>
-          current.map((conv) =>
-            conv.id === conversationId
-              ? {
+      const convNow = conversations.find((c) => c.id === conversationId);
+      const backendThreadId = convNow?.backendThreadId;
+      const abort = new AbortController();
+      abortRef.current = abort;
+      let completed = false;
+      let sawErrorEvent = false;
+
+      const upsertStep = (label: string, status: ToolStep["status"]) => {
+        patchConversation(conversationId, (conv) => ({
+          ...conv,
+          messages: conv.messages.map((m) => {
+            if (m.id !== assistantId) return m;
+            const steps = [...(m.toolSteps ?? [])];
+            const existingIndex = steps.findIndex((s) => s.label === label);
+            if (existingIndex >= 0) {
+              steps[existingIndex] = { ...steps[existingIndex]!, status };
+            } else {
+              steps.push({ id: uid(), label, status });
+            }
+            return { ...m, toolSteps: steps };
+          }),
+        }));
+      };
+
+      try {
+        const result = await streamAgentChat(
+          backendThreadId
+            ? { message: text, threadId: backendThreadId }
+            : { message: text },
+          (event: AgentServerEvent) => {
+            switch (event.type) {
+              case "message_start":
+                patchConversation(conversationId, (conv) => ({
+                  ...conv,
+                  backendThreadId: event.threadId,
+                }));
+                break;
+              case "status": {
+                const label = NODE_LABELS[event.node];
+                if (label) upsertStep(label, "active");
+                break;
+              }
+              case "tool_start":
+                upsertStep(TOOL_LABELS[event.tool] ?? event.tool, "active");
+                break;
+              case "tool_result": {
+                upsertStep(
+                  TOOL_LABELS[event.tool] ?? event.tool,
+                  event.ok ? "done" : "error",
+                );
+                if (event.ok) invalidateCommerce();
+                break;
+              }
+              case "checkout_preview":
+                // Totals-only heads-up; the full preview arrives with
+                // approval_required right after.
+                break;
+              case "approval_required":
+                patchMessage(conversationId, assistantId, {
+                  preview: event.preview,
+                  approvalState: "awaiting",
+                });
+                break;
+              case "clarification_required":
+                patchMessage(conversationId, assistantId, {
+                  content: event.question ?? "",
+                });
+                break;
+              case "message_delta":
+                patchConversation(conversationId, (conv) => ({
                   ...conv,
                   messages: conv.messages.map((m) =>
                     m.id === assistantId
-                      ? {
-                          ...m,
-                          toolSteps: m.toolSteps?.map((s, idx) =>
-                            idx < i
-                              ? { ...s, status: "done" as const }
-                              : idx === i
-                                ? { ...s, status: "done" as const }
-                                : s,
-                          ),
-                        }
+                      ? { ...m, content: m.content + event.text }
                       : m,
                   ),
-                }
-              : conv,
-          ),
+                }));
+                break;
+              case "error":
+                sawErrorEvent = true;
+                patchMessage(conversationId, assistantId, {
+                  errorMessage: event.message,
+                });
+                break;
+              case "recommendations": {
+                // Structured backend records — mapped to catalogue
+                // card types here; never derived from reply text.
+                patchConversation(conversationId, (conv) => ({
+                  ...conv,
+                  messages: conv.messages.map((m) => {
+                    if (m.id !== assistantId) return m;
+                    return {
+                      ...m,
+                      dishes:
+                        event.dishes && event.dishes.length > 0
+                          ? event.dishes.map((d) =>
+                              mapDish(
+                                {
+                                  id: d.dishId,
+                                  restaurantId: d.restaurantId,
+                                  name: d.dishName,
+                                  vegType: d.vegType as BackendDish["vegType"],
+                                  jainFriendly: d.jainFriendly,
+                                  spiceLevel: d.spiceLevel,
+                                  allergens: d.allergens,
+                                  price: d.price,
+                                  prepMinutes: d.prepMinutes,
+                                  rating: d.rating,
+                                },
+                                new Map([[d.restaurantId, d.restaurantName]]),
+                              ),
+                            )
+                          : m.dishes,
+                      restaurants:
+                        event.restaurants && event.restaurants.length > 0
+                          ? event.restaurants.map((r) =>
+                              mapRestaurant({
+                                id: r.restaurantId,
+                                name: r.restaurantName,
+                                city: r.city,
+                                cuisine: r.cuisine,
+                                description: "",
+                                lat: 0,
+                                lng: 0,
+                                rating: r.rating,
+                                openHours: "",
+                                isOpen: r.isAvailable,
+                                isAvailable: r.isAvailable,
+                                priceBand: r.priceBand,
+                              } satisfies BackendRestaurant),
+                            )
+                          : m.restaurants,
+                    };
+                  }),
+                }));
+                break;
+              }
+              case "message_complete": {
+                completed = true;
+                patchConversation(conversationId, (conv) => {
+                  if (event.threadId)
+                    conv = { ...conv, backendThreadId: event.threadId };
+                  return {
+                    ...conv,
+                    preview: event.text.slice(0, 48),
+                    messages: conv.messages.map((m) => {
+                      if (m.id !== assistantId) return m;
+                      return {
+                        ...m,
+                        content: event.text,
+                        isStreaming: false,
+                        approvalState: event.awaitingApproval
+                          ? ("awaiting" as const)
+                          : m.approvalState === "awaiting"
+                            ? m.approvalState
+                            : m.approvalState,
+                        toolSteps: (m.toolSteps ?? []).map((s) =>
+                          s.status === "active"
+                            ? { ...s, status: "done" as const }
+                            : s,
+                        ),
+                      };
+                    }),
+                  };
+                });
+                invalidateCommerce();
+                break;
+              }
+              default:
+                break;
+            }
+          },
+          abort.signal,
         );
-      }
-
-      if (result.cartActions.length > 0) {
-        app.applyCartActions(result.cartActions);
-        for (const action of result.cartActions) {
-          if (action.type === "add") lastAddedDishIdRef.current = action.dishId;
-          if (action.type === "remove" && lastAddedDishIdRef.current === action.dishId) {
-            lastAddedDishIdRef.current = null;
-          }
+        completed = completed || result.completed;
+      } catch (err) {
+        if (abort.signal.aborted) {
+          patchMessage(conversationId, assistantId, {
+            isStreaming: false,
+            content: "",
+            errorMessage: undefined,
+          });
+          patchConversation(conversationId, (conv) => ({
+            ...conv,
+            messages: conv.messages.filter((m) => m.id !== assistantId),
+          }));
+        } else {
+          patchMessage(conversationId, assistantId, {
+            isStreaming: false,
+            errorMessage: getApiErrorMessage(err),
+          });
         }
+      } finally {
+        abortRef.current = null;
+        busyRef.current = false;
+        setIsResponding(false);
       }
 
-      const resultDishes = result.dishIds
-        .map((id) => dishes.find((d) => d.id === id))
-        .filter((d): d is Dish => Boolean(d));
-      const resultRestaurants = result.restaurantIds
-        .map((id) => restaurants.find((r) => r.id === id))
-        .filter((r): r is Restaurant => Boolean(r));
-
-      if (result.dishIds.length > 0) {
-        lastDishIdsRef.current = result.dishIds;
-      }
-
-      // Stream the reply text word by word.
-      const words = result.reply.split(" ");
-      if (reduced) {
+      if (!completed && !abort.signal.aborted) {
         patchMessage(conversationId, assistantId, {
-          content: result.reply,
-          dishes: resultDishes.length ? resultDishes : undefined,
-          restaurants: resultRestaurants.length ? resultRestaurants : undefined,
-          suggestions: result.suggestions,
           isStreaming: false,
-          toolSteps: initialSteps.map((s) => ({ ...s, status: "done" as const })),
+          errorMessage: sawErrorEvent
+            ? undefined
+            : "The connection was interrupted before Genie finished. You can retry this message.",
         });
-      } else {
-        let streamed = "";
-        for (let i = 0; i < words.length; i++) {
-          streamed += (i === 0 ? "" : " ") + words[i];
-          const isLast = i === words.length - 1;
-          patchMessage(conversationId, assistantId, { content: streamed });
-          if (!isLast) await delay(28);
-        }
-        patchMessage(conversationId, assistantId, {
-          dishes: resultDishes.length ? resultDishes : undefined,
-          restaurants: resultRestaurants.length ? resultRestaurants : undefined,
-          suggestions: result.suggestions,
-          isStreaming: false,
-          toolSteps: initialSteps.map((s) => ({ ...s, status: "done" as const })),
-        });
+      } else if (completed) {
+        patchMessage(conversationId, assistantId, { isStreaming: false });
       }
 
-      // Update conversation preview and title freshness.
-      setConversations((current) =>
-        current.map((conv) =>
-          conv.id === conversationId
-            ? { ...conv, preview: result.reply.slice(0, 48), updatedAtLabel: "Now" }
-            : conv,
-        ),
-      );
-
-      busyRef.current = false;
-      setIsResponding(false);
-
-      if (result.openPreview) {
-        onRequestPreview();
-      }
+      // Persist the latest snapshot for reload-restore.
+      setConversations((current) => {
+        const conv = current.find((c) => c.id === conversationId);
+        if (conv) persistThread(conv);
+        return current;
+      });
     },
     [
-      activeConversationId,
-      app,
-      commitMessage,
-      dishes,
-      onRequestPreview,
+      conversations,
+      invalidateCommerce,
+      patchConversation,
       patchMessage,
-      restaurants,
+      persistThread,
     ],
   );
 
-  const activeConversation = conversations.find((c) => c.id === activeConversationId);
+  const retryMessage = useCallback(
+    async (assistantMessageId: string) => {
+      const conversationId = activeIdRef.current;
+      const conv = conversations.find((c) => c.id === conversationId);
+      if (!conv) return;
+      const index = conv.messages.findIndex((m) => m.id === assistantMessageId);
+      if (index <= 0) return;
+      const userText = conv.messages[index - 1]?.content ?? "";
+      patchConversation(conversationId, (c) => ({
+        ...c,
+        messages: c.messages.slice(0, index - 1),
+      }));
+      await sendMessage(userText);
+    },
+    [conversations, patchConversation, sendMessage],
+  );
+
+  const approveOrder = useCallback(
+    async (
+      assistantMessageId: string,
+      decision: {
+        approved: boolean;
+        highValueConfirmed?: boolean;
+        expectedTotal?: number;
+      },
+    ) => {
+      const conversationId = activeIdRef.current;
+      const conv = conversations.find((c) => c.id === conversationId);
+      const backendThreadId = conv?.backendThreadId;
+      if (!backendThreadId) return;
+      patchMessage(conversationId, assistantMessageId, {
+        isApproving: true,
+      });
+      try {
+        const result = await approveAgentOrder({
+          threadId: backendThreadId,
+          approved: decision.approved,
+          highValueConfirmed: decision.highValueConfirmed,
+          expectedTotal: decision.expectedTotal,
+        });
+        patchMessage(conversationId, assistantMessageId, {
+          isApproving: false,
+          approvalState: result.awaitingApproval
+            ? "awaiting"
+            : result.orderId
+              ? "placed"
+              : decision.approved
+                ? "failed"
+                : "rejected",
+          preview: result.pendingPreview ?? undefined,
+          errorMessage: result.orderId
+            ? undefined
+            : decision.approved && !result.awaitingApproval
+              ? result.text
+              : undefined,
+        });
+        if (
+          result.orderId !== null ||
+          !decision.approved ||
+          result.awaitingApproval
+        ) {
+          patchConversation(conversationId, (c) => ({
+            ...c,
+            messages: [
+              ...c.messages,
+              {
+                id: uid(),
+                role: "assistant",
+                content: result.text,
+                createdAt: Date.now(),
+              } satisfies ChatMessage,
+            ],
+          }));
+        }
+        invalidateCommerce();
+        setConversations((current) => {
+          const updated = current.find((c) => c.id === conversationId);
+          if (updated) persistThread(updated);
+          return current;
+        });
+      } catch (err) {
+        patchMessage(conversationId, assistantMessageId, {
+          isApproving: false,
+          approvalState: "failed",
+          errorMessage:
+            err instanceof ApiClientError
+              ? err.message
+              : getApiErrorMessage(err),
+        });
+      }
+    },
+    [
+      conversations,
+      invalidateCommerce,
+      patchConversation,
+      patchMessage,
+      persistThread,
+    ],
+  );
+
+  const newChat = useCallback(() => {
+    abortRef.current?.abort();
+    busyRef.current = false;
+    setIsResponding(false);
+    setActiveConversationId("new");
+  }, []);
+
+  const selectConversation = useCallback((conversation: Conversation) => {
+    abortRef.current?.abort();
+    busyRef.current = false;
+    setIsResponding(false);
+    setConversations((current) =>
+      current.some((c) => c.id === conversation.id)
+        ? current.map((c) => (c.id === conversation.id ? conversation : c))
+        : [conversation, ...current],
+    );
+    setActiveConversationId(conversation.id);
+  }, []);
+
+  const appendAssistantMessage = useCallback(
+    (content: string, suggestions?: string[]) => {
+      const conversationId = activeIdRef.current;
+      if (conversationId === "new") return;
+      const message: ChatMessage = {
+        id: uid(),
+        role: "assistant",
+        content,
+        suggestions,
+        createdAt: Date.now(),
+      };
+      patchConversation(conversationId, (conv) => ({
+        ...conv,
+        messages: [...conv.messages, message],
+      }));
+    },
+    [patchConversation],
+  );
+
+  const activeConversation = conversations.find(
+    (c) => c.id === activeConversationId,
+  );
   const messages: ChatMessage[] =
     activeConversationId === "new" ? [] : (activeConversation?.messages ?? []);
 
@@ -288,9 +597,11 @@ export function useChat({ restaurants, dishes, onRequestPreview }: UseChatOption
     messages,
     isResponding,
     sendMessage,
+    stopStreaming,
+    retryMessage,
+    approveOrder,
     newChat,
     selectConversation,
-    registerConversations,
     appendAssistantMessage,
   };
 }

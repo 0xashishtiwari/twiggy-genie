@@ -12,11 +12,18 @@ import { understandRequestNode } from "./nodes/understand-request.node";
 import { validateContextNode } from "./nodes/validate-context.node";
 
 function routeAfterValidate(state: AgentStateType): string {
-  if (state.pendingClarification !== null || state.turnOutcome === "error") {
-    return state.turnOutcome === "error" ? "response" : "clarification";
+  if (state.turnOutcome === "error") {
+    return "response";
   }
-  if (state.intent?.action === "checkout") {
+  if (state.pendingClarification !== null) {
+    return "clarification";
+  }
+  const action = state.intent?.action;
+  if (action === "ORDER_PREVIEW" || action === "ORDER_APPROVAL") {
     return "checkout_preview";
+  }
+  if (action === "GENERAL_CONVERSATION" || action === "ASSISTANT_IDENTITY") {
+    return "response";
   }
   return "tool_execution";
 }

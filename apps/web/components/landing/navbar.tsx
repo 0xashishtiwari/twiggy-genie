@@ -48,6 +48,9 @@ export function Navbar() {
               <span className="flex size-9 items-center justify-center rounded-full bg-neutral-950 text-white">
                 <Sparkles className="size-4" aria-hidden />
               </span>
+              <span className="hidden font-serif text-[19px] font-semibold italic tracking-tight text-neutral-950 sm:inline">
+                Twiggy Genie
+              </span>
             </Link>
 
             <ul className="hidden items-center md:flex">
@@ -70,7 +73,11 @@ export function Navbar() {
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               className="flex size-9 items-center justify-center rounded-full text-neutral-900 transition hover:bg-neutral-100 md:hidden cursor-pointer"
             >
-              {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+              {menuOpen ? (
+                <X className="size-5" />
+              ) : (
+                <Menu className="size-5" />
+              )}
             </button>
           </nav>
 
@@ -97,11 +104,20 @@ export function Navbar() {
                   ))}
                   <li>
                     <Link
-                      href="/chat"
+                      href="/login"
+                      onClick={() => setMenuOpen(false)}
+                      className="block rounded-2xl px-3.5 py-2.5 text-center text-[15px] font-medium text-neutral-950 transition hover:bg-neutral-100"
+                    >
+                      Log in
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/signup"
                       onClick={() => setMenuOpen(false)}
                       className="block rounded-2xl bg-neutral-950 px-3.5 py-2.5 text-center text-[15px] font-medium text-white"
                     >
-                      Login
+                      Sign up free
                     </Link>
                   </li>
                 </ul>
@@ -112,17 +128,17 @@ export function Navbar() {
 
         <div className="pointer-events-auto flex items-center gap-2">
           <Link
-            href="/chat"
-            className="rounded-full bg-neutral-950 px-4.5 py-2.5 text-[14px] font-medium text-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] transition hover:bg-neutral-800 active:scale-[0.98] sm:px-5"
+            href="/login"
+            className="hidden rounded-full bg-white/80 px-4 py-2.5 text-[14px] font-medium text-neutral-800 shadow-[0_12px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/5 backdrop-blur transition hover:bg-white sm:block"
           >
-            Start ordering
+            Log in
           </Link>
           <Link
             href="/chat"
-            aria-label="Open Twiggy Genie"
-            className="flex size-10.5 items-center justify-center rounded-full bg-neutral-950 text-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] transition hover:bg-neutral-800 active:scale-[0.95]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-neutral-950 px-4.5 py-2.5 text-[14px] font-medium text-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] transition hover:bg-neutral-800 active:scale-[0.98] sm:px-5"
           >
-            <ArrowUpRight className="size-4.5" />
+            Start ordering
+            <ArrowUpRight className="size-4" aria-hidden />
           </Link>
         </div>
       </div>

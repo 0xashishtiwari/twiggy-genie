@@ -8,157 +8,231 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { CartAction, CartItem, Order, UserProfile } from "../types";
-import { INITIAL_ORDERS } from "../data/mock-data";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CartItem, Order, UserProfile } from "../types";
+import type { BackendCart } from "../api/types";
+import {
+  addCartItem,
+  clearCart as clearCartRequest,
+  fetchCart,
+  removeCartItem as removeCartItemRequest,
+  updateCartItemQuantity,
+} from "../api/cart";
+import { fetchOrders, cancelOrder as cancelOrderRequest } from "../api/orders";
+import { getApiErrorMessage } from "../api/errors";
+import { useAuth } from "./auth-context";
 
 interface AppState {
+  /** Backend cart (source of truth) or null when empty/loading. */
+  cart: BackendCart | null;
   cartItems: CartItem[];
+  cartLoading: boolean;
+  cartError: string | null;
+  cartLoadError: string | null;
   selectedRestaurantId: string | null;
   orders: Order[];
+  ordersLoading: boolean;
+  ordersError: string | null;
   user: UserProfile;
-  addToCart: (dishId: string, restaurantId: string, quantity?: number) => void;
-  updateQuantity: (dishId: string, quantity: number) => void;
-  removeFromCart: (dishId: string) => void;
-  clearCart: () => void;
-  setSelectedRestaurant: (restaurantId: string, clearCart?: boolean) => void;
-  applyCartActions: (actions: CartAction[]) => void;
-  addOrder: (order: Order) => void;
-  setOrders: (orders: Order[]) => void;
-  updateUser: (user: UserProfile) => void;
+  addToCart: (dishId: string, quantity?: number) => Promise<void>;
+  updateQuantity: (dishId: string, quantity: number) => Promise<void>;
+  removeFromCart: (dishId: string) => Promise<void>;
+  clearCart: () => Promise<void>;
+  setSelectedRestaurant: (restaurantId: string | null) => void;
+  cancelOrder: (orderId: string, reason?: string) => Promise<void>;
+  refetchCart: () => void;
+  refetchOrders: () => void;
 }
 
 const AppContext = createContext<AppState | null>(null);
 
+const SPICE_LABELS: Record<string, UserProfile["spicePreference"]> = {
+  mild: "Mild",
+  medium: "Medium",
+  hot: "Hot",
+};
+
+/**
+ * Backend-backed app state. The cart and orders come from the REST
+ * API via React Query (never localStorage, never client-computed
+ * prices): every mutation invalidates the cart query, agent tool
+ * activity invalidates it too (see use-chat), and checkout clears it
+ * server-side. The profile shown here is derived from the
+ * authenticated `/auth/me` response.
+ */
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string | null>(null);
-  const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS);
-  const [user, setUser] = useState<UserProfile>({
-    name: "Ashis Kumar",
-    email: "ashis@example.com",
-    phone: "9876543210",
-    address: "Home, 14 100 Feet Road, Indiranagar, Bengaluru",
-    vegOnly: false,
-    spicePreference: "Medium",
-    notifications: true,
+  const auth = useAuth();
+  const queryClient = useQueryClient();
+  const [localRestaurantId, setLocalRestaurantId] = useState<string | null>(
+    null,
+  );
+  const [cartError, setCartError] = useState<string | null>(null);
+
+  const authenticated = auth.status === "authenticated";
+
+  const cartQuery = useQuery({
+    queryKey: ["cart"],
+    queryFn: fetchCart,
+    enabled: authenticated,
+    staleTime: 0,
+    retry: 2,
+    refetchOnWindowFocus: true,
+  });
+  const ordersQuery = useQuery({
+    queryKey: ["orders"],
+    queryFn: fetchOrders,
+    enabled: authenticated,
+    staleTime: 0,
+    retry: 2,
   });
 
-  const setSelectedRestaurant = useCallback(
-    (restaurantId: string, clearCart = false) => {
-      setSelectedRestaurantId(restaurantId);
-      if (clearCart) setCartItems([]);
+  const cart = cartQuery.data ?? null;
+  const cartItems = useMemo<CartItem[]>(
+    () =>
+      (cart?.items ?? []).map((item) => ({
+        dishId: item.dishId,
+        quantity: item.quantity,
+      })),
+    [cart],
+  );
+
+  const invalidateCart = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ["cart"] });
+  }, [queryClient]);
+
+  const runMutation = useCallback(
+    async (fn: () => Promise<unknown>) => {
+      try {
+        setCartError(null);
+        await fn();
+      } catch (err) {
+        setCartError(getApiErrorMessage(err));
+        throw err;
+      } finally {
+        await invalidateCart();
+      }
     },
-    [],
+    [invalidateCart],
   );
 
   const addToCart = useCallback(
-    (dishId: string, restaurantId: string, quantity = 1) => {
-      if (selectedRestaurantId && selectedRestaurantId !== restaurantId) {
-        setCartItems([{ dishId, quantity }]);
-      } else {
-        setCartItems((items) => {
-          const existing = items.find((i) => i.dishId === dishId);
-          if (existing) {
-            return items.map((i) =>
-              i.dishId === dishId ? { ...i, quantity: i.quantity + quantity } : i,
-            );
-          }
-          return [...items, { dishId, quantity }];
-        });
-      }
-      setSelectedRestaurantId(restaurantId);
+    async (dishId: string, quantity = 1) => {
+      await runMutation(() => addCartItem(dishId, quantity));
     },
-    [selectedRestaurantId],
+    [runMutation],
   );
 
-  const updateQuantity = useCallback((dishId: string, quantity: number) => {
-    setCartItems((items) =>
-      quantity <= 0
-        ? items.filter((i) => i.dishId !== dishId)
-        : items.map((i) => (i.dishId === dishId ? { ...i, quantity } : i)),
-    );
+  const updateQuantity = useCallback(
+    async (dishId: string, quantity: number) => {
+      const item = cart?.items.find((i) => i.dishId === dishId);
+      if (!item) return;
+      await runMutation(async () => {
+        if (quantity <= 0) {
+          await removeCartItemRequest(item.id);
+        } else {
+          await updateCartItemQuantity(item.id, quantity);
+        }
+      });
+    },
+    [cart, runMutation],
+  );
+
+  const removeFromCart = useCallback(
+    async (dishId: string) => {
+      const item = cart?.items.find((i) => i.dishId === dishId);
+      if (!item) return;
+      await runMutation(() => removeCartItemRequest(item.id));
+    },
+    [cart, runMutation],
+  );
+
+  const clearCart = useCallback(async () => {
+    await runMutation(() => clearCartRequest());
+  }, [runMutation]);
+
+  const cancelMutation = useMutation({
+    mutationFn: (input: { orderId: string; reason?: string }) =>
+      cancelOrderRequest(input.orderId, input.reason),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+
+  const cancelOrder = useCallback(
+    async (orderId: string, reason?: string) => {
+      await cancelMutation.mutateAsync({ orderId, reason });
+    },
+    [cancelMutation],
+  );
+
+  const setSelectedRestaurant = useCallback((restaurantId: string | null) => {
+    setLocalRestaurantId(restaurantId);
   }, []);
 
-  const removeFromCart = useCallback((dishId: string) => {
-    setCartItems((items) => items.filter((i) => i.dishId !== dishId));
-  }, []);
+  const selectedRestaurantId =
+    localRestaurantId ?? cart?.restaurant?.id ?? null;
 
-  const clearCart = useCallback(() => setCartItems([]), []);
-
-  const applyCartActions = useCallback((actions: CartAction[]) => {
-    for (const action of actions) {
-      switch (action.type) {
-        case "clear":
-          setCartItems([]);
-          break;
-        case "add":
-          setCartItems((items) => {
-            const existing = items.find((i) => i.dishId === action.dishId);
-            if (existing) {
-              return items.map((i) =>
-                i.dishId === action.dishId
-                  ? { ...i, quantity: i.quantity + action.quantity }
-                  : i,
-              );
-            }
-            return [...items, { dishId: action.dishId, quantity: action.quantity }];
-          });
-          break;
-        case "remove":
-          setCartItems((items) => items.filter((i) => i.dishId !== action.dishId));
-          break;
-        case "setQuantity":
-          setCartItems((items) =>
-            action.quantity <= 0
-              ? items.filter((i) => i.dishId !== action.dishId)
-              : items.map((i) =>
-                  i.dishId === action.dishId ? { ...i, quantity: action.quantity } : i,
-                ),
-          );
-          break;
-        case "selectRestaurant":
-          setSelectedRestaurantId(action.restaurantId);
-          if (action.clearCart) setCartItems([]);
-          break;
-      }
-    }
-  }, []);
-
-  const addOrder = useCallback((order: Order) => {
-    setOrders((current) => [order, ...current]);
-  }, []);
-
-  const updateUser = useCallback((next: UserProfile) => setUser(next), []);
+  const profile = auth.user?.profile;
+  const user = useMemo<UserProfile>(
+    () => ({
+      name: auth.user?.user.name ?? "",
+      email: auth.user?.user.email ?? "",
+      phone: profile?.phone ?? "",
+      address: profile?.deliveryAddress ?? "",
+      vegOnly: profile?.diet === "veg" || profile?.diet === "jain",
+      spicePreference: SPICE_LABELS[profile?.spicePreference ?? ""] ?? "Medium",
+      notifications: profile?.notifications ?? true,
+    }),
+    [auth.user, profile],
+  );
 
   const value = useMemo<AppState>(
     () => ({
+      cart,
       cartItems,
+      cartLoading: cartQuery.isPending && authenticated,
+      cartError,
+      cartLoadError: cartQuery.isError
+        ? getApiErrorMessage(cartQuery.error)
+        : null,
       selectedRestaurantId,
-      orders,
+      orders: ordersQuery.data ?? [],
+      ordersLoading: ordersQuery.isPending && authenticated,
+      ordersError: ordersQuery.isError
+        ? getApiErrorMessage(ordersQuery.error)
+        : null,
       user,
       addToCart,
       updateQuantity,
       removeFromCart,
       clearCart,
       setSelectedRestaurant,
-      applyCartActions,
-      addOrder,
-      setOrders,
-      updateUser,
+      cancelOrder,
+      refetchCart: () => void cartQuery.refetch(),
+      refetchOrders: () => void ordersQuery.refetch(),
     }),
     [
+      cart,
       cartItems,
+      cartQuery.isPending,
+      cartQuery.isError,
+      cartQuery.error,
+      cartError,
       selectedRestaurantId,
-      orders,
+      ordersQuery.data,
+      ordersQuery.isPending,
+      ordersQuery.isError,
+      ordersQuery.error,
+      authenticated,
       user,
       addToCart,
       updateQuantity,
       removeFromCart,
       clearCart,
       setSelectedRestaurant,
-      applyCartActions,
-      addOrder,
-      updateUser,
+      cancelOrder,
+      cartQuery,
+      ordersQuery,
     ],
   );
 

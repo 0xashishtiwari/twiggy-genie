@@ -77,21 +77,18 @@ export function createAgentService(deps: AgentServiceDeps) {
     threadId: string,
     userId: string,
   ): Promise<void> {
+    // Ownership only. A thread awaiting approval is handled inside
+    // chat() (reminder + approval_required event) instead of being
+    // rejected here, so the client gets a streamed, usable reply.
     await assertThreadAccess(threadId, userId);
     const snapshot = await graph.getState({
       configurable: { thread_id: threadId },
     });
     const values = snapshot.values as {
-      approvalStatus?: string;
       userId?: string;
     };
     if (values.userId && values.userId !== userId) {
       throw ApiError.notFound("Conversation not found");
-    }
-    if (values.approvalStatus === "awaiting") {
-      throw ApiError.conflict(
-        "This conversation is waiting for checkout approval. Approve or reject it first.",
-      );
     }
   }
 
@@ -104,6 +101,37 @@ export function createAgentService(deps: AgentServiceDeps) {
     emit: (event: AgentEvent) => void;
   }): Promise<ChatOutcome> {
     const startedAt = Date.now();
+
+    // While a checkout approval interrupt is pending, the graph
+    // cannot accept new messages. Reply from the pending state
+    // instead of invoking the graph or erroring.
+    const existing = await graph.getState({
+      configurable: { thread_id: input.threadId },
+    });
+    if (
+      existing.values.approvalStatus === "awaiting" &&
+      existing.values.pendingPreview !== null
+    ) {
+      const text =
+        "Your order preview is waiting for your approval — use the approval card above to approve or reject it. I can't change the order until you decide.";
+      input.emit({
+        type: "approval_required",
+        preview: existing.values.pendingPreview,
+      });
+      input.emit({
+        type: "message_complete",
+        threadId: input.threadId,
+        text,
+        awaitingApproval: true,
+      });
+      return {
+        threadId: input.threadId,
+        text,
+        awaitingApproval: true,
+        pendingPreview: existing.values.pendingPreview,
+      };
+    }
+
     let session: Awaited<ReturnType<McpToolFactory>> | null = null;
     try {
       session = await mcpToolsFactory(input.token);

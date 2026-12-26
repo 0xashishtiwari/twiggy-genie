@@ -46,6 +46,33 @@ explicit approval interrupt is resumed. This keeps pricing, availability,
 allergen safety and authorization decisions in the backend, where the MCP
 and commerce layers already enforce them.
 
+### Intent taxonomy
+
+Extraction distinguishes conversational intents from ordering ones, so
+simple messages are never forced through food search:
+
+`GENERAL_CONVERSATION` (greeting/thanks/capabilities/help),
+`ASSISTANT_IDENTITY`, `FOOD_DISCOVERY`, `RESTAURANT_DISCOVERY`,
+`MENU_LOOKUP`, `CART_VIEW`, `CART_MODIFICATION`, `ORDER_PREVIEW`,
+`ORDER_APPROVAL`, `ORDER_TRACKING`, `ORDER_CANCELLATION`,
+`PREFERENCE_UPDATE`, `CLARIFICATION`.
+
+Discovery (`FOOD_DISCOVERY`) returns structured recommendations and does
+**not** add to cart; adding happens on `CART_MODIFICATION` (including
+ordinal referents like “add the second one” from the last recommendation
+event, and quantity-to-total updates like “make it three”). Tracking and
+cancellation without an explicit ID resolve the user's latest (active)
+order through the orders service. `PREFERENCE_UPDATE` writes diet /
+allergens / city / budget through the profile service. Greetings and
+identity questions are answered deterministically with no tool calls.
+
+Discovery searches open restaurants in the user's city (pool limit 100),
+applies menu name search plus server-side veg/Jain/allergen filters, then
+client-side diet/spice/budget/ETA rechecks. Exact-keyword results win;
+otherwise clearly-labelled alternatives that fit the stated constraints
+are returned. Genuine zero results (`no_results`) are distinguished from
+tool failures (the backend error surfaces) in both state and replies.
+
 ## LangGraph workflow
 
 ```
@@ -98,11 +125,16 @@ Auth: `authenticate` (cookie or Bearer JWT). Body (strict):
 `{ "message": "...", "threadId": "optional" }`.
 
 Events (`event:` + JSON data): `message_start` (includes threadId),
-`status` (node name), `tool_start` / `tool_result`, `checkout_preview`,
+`status` (node name), `tool_start` / `tool_result`, `recommendations`
+(structured catalogue records: dishId/restaurantId/names/price/vegType/
+dietary flags/spice/allergens/prep/rating/availability for dishes, and
+restaurant summaries — the frontend renders cards from these records,
+never by matching names in assistant text), `checkout_preview`,
 `approval_required` (with preview facts; no confirmation ID), `error`,
 `message_complete` (final text + awaitingApproval flag). No chain-of-thought
-is ever streamed. If the thread is already awaiting approval, chat returns
-409 JSON and directs the client to the approve endpoint.
+is ever streamed. If the thread is already awaiting approval, chat replies
+with the pending preview reminder plus a fresh `approval_required` event
+instead of invoking the graph.
 
 ### `POST /api/agent/approve`
 
@@ -117,7 +149,7 @@ thread is not stuck).
 
 ## Approval security
 
-1. `checkout` intent → deterministic `preview_order` → confirmation ID and
+1. `ORDER_PREVIEW` intent → deterministic `preview_order` → confirmation ID and
    itemised totals stored in checkpointed state.
 2. The graph interrupts. Only `POST /api/agent/approve` by the thread owner
    can resume it — chat text cannot.
@@ -167,7 +199,14 @@ against the fake Prisma client):
 
 ```bash
 pnpm --filter api exec vitest run tests/agent.test.ts
-pnpm --filter api test   # full suite
+pnpm --filter api exec vitest run tests/agent-evaluation.test.ts             # deterministic heuristics/metrics (fast)
+AGENT_EVAL_LIVE=1 pnpm --filter api exec vitest run tests/agent-evaluation.test.ts -t "live agent evaluation"
+# ^ real Gemini over the full seeded catalogue (conversational cases +
+#   all 40 dataset intents); writes src/modules/agent/evaluation-results/
+#   and costs real LLM tokens. Metrics: intent accuracy, search success,
+#   completion, clarification accuracy, hallucination rate, violations,
+#   latency, token usage (logged per turn).
+pnpm --filter api test   # full suite (live eval excluded unless enabled)
 ```
 
 A real-LLM smoke test is manual: run the dev server with `GEMINI_API_KEY`
@@ -183,10 +222,13 @@ null until verified per-model rates are added).
   “make it three” adds the delta; substitutions add the new dish alongside
   the old one, and the response says so. Removing items still needs the
   web cart UI.
-- The deterministic executor picks the first compliant dish (menu rating
-  order) rather than asking among near-ties; clarification is asked only
-  when the request is vague, a referent/order is missing, or nothing
-  compliant exists.
+- Discovery collects up to six compliant dishes across the city's open
+  restaurants (pool capped at 100 when no city is known); cart adds pick
+  the first compliant match. Clarification is asked only when the request
+  is vague, a referent/order/restaurant is missing, or nothing compliant
+  exists.
+- Two-part requests in one message (“add paneer and checkout”) are handled
+  one action per turn: the add lands first, checkout happens next turn.
 - One in-flight chat per thread at a time is assumed (no lock); concurrent
   calls on the same thread can interleave checkpoints.
 - PostgresSaver tables share the application database's public schema.

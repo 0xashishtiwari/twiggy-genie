@@ -4,6 +4,7 @@ import type { AgentStateType } from "../agent.state";
 import {
   intentExtractionSchema,
   runtimeFromConfig,
+  type GeneralKind,
   type IntentExtraction,
 } from "../agent.types";
 
@@ -64,6 +65,33 @@ const NUMBER_WORDS: Record<string, number> = {
   paanch: 5,
 };
 
+const ORDINAL_WORDS: Record<string, number> = {
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+  fifth: 5,
+  pehla: 1,
+  dusra: 2,
+  teesra: 3,
+};
+
+const DISH_PHRASES = [
+  "paneer butter masala",
+  "mysore masala dosa",
+  "kadai paneer",
+  "shahi paneer",
+  "paneer tikka",
+  "paneer bhurji",
+  "chilli paneer",
+  "masala dosa",
+  "paneer biryani",
+  "chicken biryani",
+  "egg fried rice",
+  "prawn curry",
+  "fried rice",
+] as const;
+
 const FOOD_WORDS = [
   "paneer",
   "biryani",
@@ -88,6 +116,9 @@ const FOOD_WORDS = [
   "thali",
   "kebab",
   "roll",
+  "breakfast",
+  "healthy",
+  "sweet",
 ] as const;
 
 const KNOWN_ALLERGENS = [
@@ -119,16 +150,28 @@ const KNOWN_CUISINES: Record<string, string> = {
   "north indian": "North Indian",
 };
 
+const DIET_WORDS: Record<string, IntentExtraction["diet"]> = {
+  vegetarian: "veg",
+  veg: "veg",
+  jain: "jain",
+  eggetarian: "eggetarian",
+  nonveg: "nonveg",
+  "non-veg": "nonveg",
+  nonvegetarian: "nonveg",
+};
+
 /**
  * Deterministic fallback extraction used when no LLM is configured
  * or structured extraction fails. Understands basic English and
- * Hinglish food-ordering phrases; same schema as the LLM path.
+ * Hinglish phrases, including conversational intents (greetings,
+ * identity, thanks) that must never be forced into food search.
+ * Same schema as the LLM path.
  */
 export function heuristicExtract(
   message: string,
   hasReferent: boolean,
 ): IntentExtraction {
-  const lower = message.toLowerCase();
+  const lower = message.toLowerCase().trim();
 
   let quantity: number | undefined;
   const digitMatch = /\b(\d{1,2})\b/.exec(lower);
@@ -143,8 +186,18 @@ export function heuristicExtract(
     }
   }
 
+  let ordinal: number | undefined;
+  for (const [word, value] of Object.entries(ORDINAL_WORDS)) {
+    if (new RegExp(`\\b${word}\\b`).test(lower)) {
+      ordinal = value;
+      break;
+    }
+  }
+
   const dishSearch =
-    FOOD_WORDS.find((word) => lower.includes(word)) ?? undefined;
+    DISH_PHRASES.find((phrase) => lower.includes(phrase)) ??
+    FOOD_WORDS.find((word) => lower.includes(word)) ??
+    undefined;
 
   let spicePreference: IntentExtraction["spicePreference"];
   if (/kam spicy|less spicy|thoda kam|mild|halka/.test(lower)) {
@@ -171,57 +224,155 @@ export function heuristicExtract(
     lower.includes(key),
   );
 
+  const dietEntry = Object.entries(DIET_WORDS).find(([key]) =>
+    new RegExp(`\\b${key}\\b`).test(lower),
+  );
+
   const referentWords =
     /\b(make it|uska|usi|wahi|same|aur|more|quantity)\b/.test(lower) &&
     hasReferent;
 
-  let action: IntentExtraction["action"];
-  if (/track|kahan hai|where.*order|order.*status|status.*order/.test(lower)) {
-    action = "track_order";
-  } else if (/cancel|rath kar|mat bhejo|cancel kar/.test(lower)) {
-    action = "cancel_order";
-  } else if (
-    /checkout|place.*order|confirm.*order|order kar do|final kar/.test(lower)
-  ) {
-    action = "checkout";
-  } else if (
-    /\bcart\b/.test(lower) &&
-    dishSearch === undefined &&
-    quantity === undefined
-  ) {
-    action = "view_cart";
-  } else if (dishSearch !== undefined || referentWords) {
-    action = "add_to_cart";
-  } else if (cuisineEntry !== undefined || spicePreference !== undefined) {
-    action = "find_dish";
-  } else {
-    action = "chat";
-  }
-
-  const unclear =
-    action === "chat" ||
-    (action === "add_to_cart" &&
-      dishSearch === undefined &&
-      !referentWords &&
-      quantity === undefined);
-
-  return {
+  const intent = (
+    action: IntentExtraction["action"],
+    extra: Partial<IntentExtraction> = {},
+  ): IntentExtraction => ({
     action,
     ...(cityEntry ? { city: cityEntry[1] } : {}),
     ...(cuisineEntry ? { cuisine: cuisineEntry[1] } : {}),
     ...(dishSearch !== undefined ? { dishSearch } : {}),
-    ...(quantity !== undefined
-      ? {
-          quantity,
-          quantityMode: referentWords ? ("total" as const) : undefined,
-        }
-      : {}),
+    ...(quantity !== undefined ? { quantity } : {}),
     ...(priceMatch?.[1] ? { maxPricePerItem: Number(priceMatch[1]) } : {}),
     ...(spicePreference !== undefined ? { spicePreference } : {}),
     ...(etaMatch?.[1] ? { etaMinutes: Number(etaMatch[1]) } : {}),
     ...(allergensToAvoid.length > 0 ? { allergensToAvoid } : {}),
-    ...(unclear ? { unclear: true } : {}),
-  };
+    ...(ordinal !== undefined ? { ordinal } : {}),
+    ...extra,
+  });
+
+  // Conversational intents first — these must never become food
+  // clarification questions.
+  if (/who are you|your name|tum kaun|aap kaun|what are you/.test(lower)) {
+    return intent("ASSISTANT_IDENTITY", { generalKind: "identity" });
+  }
+  if (
+    /thank|shukriya|dhanyavad|great|awesome/.test(lower) &&
+    lower.length < 60
+  ) {
+    return intent("GENERAL_CONVERSATION", { generalKind: "thanks" });
+  }
+  if (
+    /^(hi+|hello|hey|namaste|good (morning|afternoon|evening))\b/.test(lower)
+  ) {
+    return intent("GENERAL_CONVERSATION", { generalKind: "greeting" });
+  }
+  if (/what can you do|help me|help\b.*order|how.*work/.test(lower)) {
+    return intent("GENERAL_CONVERSATION", { generalKind: "help" });
+  }
+
+  // Preference statements ("I'm vegetarian", "no peanuts anymore").
+  const preferenceSignals =
+    /\bi'?m (veg|jain|eggetarian|nonveg|non-veg|vegetarian)\b|i am (veg|jain)/.test(
+      lower,
+    ) ||
+    /\bmy (diet|budget|allerg)/.test(lower) ||
+    /\bno longer\b/.test(lower);
+  if (preferenceSignals && dishSearch === undefined && quantity === undefined) {
+    return intent("PREFERENCE_UPDATE", {
+      ...(dietEntry ? { diet: dietEntry[1] } : {}),
+      ...(priceMatch?.[1] ? { budget: Number(priceMatch[1]) } : {}),
+    });
+  }
+
+  // Jain food requests are discovery with a Jain constraint, even
+  // when the stored profile diet is not Jain.
+  if (
+    /\bjain\b/.test(lower) &&
+    /\b(food|khana|lunch|dinner|breakfast|order)\b/.test(lower)
+  ) {
+    return intent("FOOD_DISCOVERY", { jainOnly: true });
+  }
+
+  const namedMatch = /from\s+([A-Z][\w ]+?)(?:,|\s+whatever\b|$)/.exec(message);
+  const namedRestaurant =
+    namedMatch?.[1]?.trim().includes(" ") === true
+      ? namedMatch[1].trim()
+      : undefined;
+
+  if (/track|kahan hai|where.*order|order.*status|status.*order/.test(lower)) {
+    return intent("ORDER_TRACKING");
+  }
+  if (/cancel|rath kar|mat bhejo|cancel kar/.test(lower)) {
+    return intent("ORDER_CANCELLATION");
+  }
+  if (
+    /checkout|place.*order|confirm.*order|order kar do|final kar/.test(lower)
+  ) {
+    return intent("ORDER_PREVIEW");
+  }
+  if (/\bmenu\b/.test(lower)) {
+    return intent("MENU_LOOKUP", {
+      ...(namedRestaurant !== undefined
+        ? { restaurantName: namedRestaurant }
+        : {}),
+    });
+  }
+  if (namedRestaurant !== undefined) {
+    return intent("MENU_LOOKUP", { restaurantName: namedRestaurant });
+  }
+  if (
+    /\bcart\b/.test(lower) &&
+    dishSearch === undefined &&
+    quantity === undefined &&
+    ordinal === undefined
+  ) {
+    return intent("CART_VIEW");
+  }
+  if (/\b(remove|delete|clear cart|empty cart)\b/.test(lower)) {
+    return intent("CART_MODIFICATION", {
+      cartOperation: /\bclear|empty cart\b/.test(lower) ? "clear" : "remove",
+    });
+  }
+  if (ordinal !== undefined || referentWords) {
+    return intent("CART_MODIFICATION", {
+      ...(quantity !== undefined
+        ? {
+            quantity,
+            quantityMode: referentWords ? ("total" as const) : undefined,
+          }
+        : {}),
+    });
+  }
+  if (/\b(add|include|put)\b/.test(lower) && dishSearch !== undefined) {
+    return intent("CART_MODIFICATION");
+  }
+  if (/cheaper|lower price|less expensive/.test(lower) && hasReferent) {
+    return intent("FOOD_DISCOVERY");
+  }
+  if (dishSearch !== undefined) {
+    return intent("FOOD_DISCOVERY", {
+      ...(quantity !== undefined ? { quantity } : {}),
+    });
+  }
+  if (cuisineEntry !== undefined) {
+    // A cuisine named inside a food request is dish discovery; only
+    // asking about places themselves is restaurant discovery.
+    if (
+      /\b(food|khana|lunch|dinner|breakfast|hungry|order|spicy)\b/.test(lower)
+    ) {
+      return intent("FOOD_DISCOVERY");
+    }
+    return intent("RESTAURANT_DISCOVERY");
+  }
+  if (
+    spicePreference !== undefined ||
+    priceMatch !== null ||
+    etaMatch !== null
+  ) {
+    return intent("FOOD_DISCOVERY");
+  }
+
+  const generalKind: GeneralKind = "other";
+  return intent("GENERAL_CONVERSATION", { generalKind });
 }
 
 /**
@@ -239,12 +390,14 @@ export async function understandRequestNode(
   const stateFacts = {
     selectedRestaurantId: state.selectedRestaurantId,
     selectedDishIds: state.selectedDishIds,
+    lastRecommendedDishIds: state.lastRecommendedDishIds,
     cartItems: state.cartSnapshot?.items ?? [],
     lastOrderId: state.lastOrderId,
     pendingClarification: state.pendingClarification,
   };
   const hasReferent =
     state.selectedDishIds.length > 0 ||
+    state.lastRecommendedDishIds.length > 0 ||
     (state.cartSnapshot?.items.length ?? 0) > 0;
 
   let extraction: IntentExtraction | null = null;
@@ -265,6 +418,12 @@ export async function understandRequestNode(
   }
   if (extraction === null) {
     extraction = heuristicExtract(message, hasReferent);
+  }
+  if (process.env["AGENT_DEBUG"] === "1") {
+    console.log(
+      "[debug-intent]",
+      JSON.stringify({ message, extraction, hasReferent }),
+    );
   }
 
   return {

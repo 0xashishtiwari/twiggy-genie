@@ -7,16 +7,33 @@ import { z } from "zod";
  * what is actually executed. The LLM never supplies prices,
  * availability, or approval — those come from backend services.
  */
-export const intentActionSchema = z.enum([
-  "search_restaurants",
-  "find_dish",
-  "add_to_cart",
-  "view_cart",
-  "checkout",
-  "track_order",
-  "cancel_order",
-  "chat",
-]);
+export const INTENT_ACTIONS = [
+  "GENERAL_CONVERSATION",
+  "ASSISTANT_IDENTITY",
+  "FOOD_DISCOVERY",
+  "RESTAURANT_DISCOVERY",
+  "MENU_LOOKUP",
+  "CART_VIEW",
+  "CART_MODIFICATION",
+  "ORDER_PREVIEW",
+  "ORDER_APPROVAL",
+  "ORDER_TRACKING",
+  "ORDER_CANCELLATION",
+  "PREFERENCE_UPDATE",
+  "CLARIFICATION",
+] as const;
+
+export const intentActionSchema = z.enum(INTENT_ACTIONS);
+
+export const GENERAL_KINDS = [
+  "greeting",
+  "identity",
+  "capabilities",
+  "thanks",
+  "help",
+  "other",
+] as const;
+export type GeneralKind = (typeof GENERAL_KINDS)[number];
 
 export const SPICE_PREFERENCES = ["mild", "medium", "hot"] as const;
 export type SpicePreference = (typeof SPICE_PREFERENCES)[number];
@@ -43,6 +60,17 @@ export const intentExtractionSchema = z.object({
     .optional(),
   /** True when an essential choice is missing/ambiguous. */
   unclear: z.boolean().optional(),
+  /** Sub-kind for GENERAL_CONVERSATION / ASSISTANT_IDENTITY. */
+  generalKind: z.enum(GENERAL_KINDS).optional(),
+  /** 1-based ordinal referent ("the second one"). */
+  ordinal: z.number().int().min(1).max(9).optional(),
+  /** For CART_MODIFICATION when the user asks to remove/clear. */
+  cartOperation: z.enum(["add", "remove", "clear", "set_quantity"]).optional(),
+  /** For PREFERENCE_UPDATE / profile merges. */
+  diet: z.enum(["veg", "nonveg", "jain", "eggetarian"]).optional(),
+  /** User asked for Jain food in this request (search constraint). */
+  jainOnly: z.boolean().optional(),
+  budget: z.number().int().min(0).max(100_000).optional(),
 });
 
 export type IntentExtraction = z.infer<typeof intentExtractionSchema>;

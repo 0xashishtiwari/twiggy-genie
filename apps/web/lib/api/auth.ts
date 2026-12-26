@@ -1,4 +1,3 @@
-import axios from "axios";
 import { apiClient } from "./client";
 
 /**
@@ -57,15 +56,42 @@ export async function loginRequest(
   email: string,
   password: string,
 ): Promise<MeResponse> {
-  const { data } = await apiClient.post<ApiResponse<MeResponse>>("/auth/login", {
-    email,
-    password,
-  });
+  const { data } = await apiClient.post<ApiResponse<MeResponse>>(
+    "/auth/login",
+    {
+      email,
+      password,
+    },
+  );
   return data.data;
 }
 
 export async function logoutRequest(): Promise<void> {
   await apiClient.post("/auth/logout");
+}
+
+export interface UpdateProfilePayload {
+  name?: string;
+  phone?: string | null;
+  city?: string;
+  deliveryAddress?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  diet?: "veg" | "nonveg" | "jain" | "eggetarian";
+  allergens?: string[];
+  defaultBudget?: number;
+  spicePreference?: "mild" | "medium" | "hot";
+  notifications?: boolean;
+}
+
+export async function updateProfile(
+  payload: UpdateProfilePayload,
+): Promise<MeResponse> {
+  const { data } = await apiClient.patch<ApiResponse<MeResponse>>(
+    "/users/me",
+    payload,
+  );
+  return data.data;
 }
 
 export async function fetchMe(): Promise<MeResponse> {
@@ -74,21 +100,4 @@ export async function fetchMe(): Promise<MeResponse> {
 }
 
 /** Extracts a human-readable message from an API error. */
-export function getApiErrorMessage(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    const responseData = error.response?.data as
-      | { message?: unknown }
-      | undefined;
-    if (typeof responseData?.message === "string" && responseData.message) {
-      return responseData.message;
-    }
-    if (error.response?.status === 429) {
-      return "Too many attempts. Please wait a moment and try again.";
-    }
-    if (!error.response) {
-      return "Could not reach the server. Check that the API is running, then try again.";
-    }
-    return "Something went wrong. Please try again.";
-  }
-  return "Something went wrong. Please try again.";
-}
+export { getApiErrorMessage } from "./errors";

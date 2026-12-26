@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { DynamicStructuredTool } from "@langchain/core/tools";
 import { MemorySaver } from "@langchain/langgraph";
 import express from "express";
 import request from "supertest";
@@ -11,6 +12,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { z } from "zod";
 import { errorHandler } from "../src/middleware/error.middleware";
 import type { FakePrisma } from "./fake-prisma";
 
@@ -92,6 +94,19 @@ function seedCatalogue(): void {
       isOpen: false,
       priceBand: 1,
     },
+    {
+      id: "R003",
+      name: "Pune Paneer House",
+      city: "Bengaluru",
+      cuisine: "North Indian",
+      description: "Second paneer kitchen.",
+      lat: 13.06,
+      lng: 77.63,
+      rating: 4.4,
+      openHours: "10:00-23:00",
+      isOpen: true,
+      priceBand: 1,
+    },
   );
   fake.__dishes.push(
     {
@@ -141,6 +156,30 @@ function seedCatalogue(): void {
       price: new Prisma.Decimal(350),
       prepMinutes: 20,
       rating: 4.6,
+    },
+    {
+      id: "D1005",
+      restaurantId: "R001",
+      name: "Masala Dosa",
+      vegType: "VEG",
+      jainFriendly: true,
+      spiceLevel: 2,
+      allergens: [],
+      price: new Prisma.Decimal(150),
+      prepMinutes: 10,
+      rating: 4.3,
+    },
+    {
+      id: "D3001",
+      restaurantId: "R003",
+      name: "Shahi Paneer",
+      vegType: "VEG",
+      jainFriendly: false,
+      spiceLevel: 3,
+      allergens: ["dairy"],
+      price: new Prisma.Decimal(250),
+      prepMinutes: 20,
+      rating: 4.7,
     },
     {
       id: "D2001",
@@ -260,6 +299,15 @@ async function chat(
   };
 }
 
+function recommendationsOf(events: CollectedChat["events"]) {
+  const event = events.find((e) => e.type === "recommendations");
+  if (!event) return null;
+  return event as {
+    dishes?: { dishId: string; dishName: string; price: number }[];
+    restaurants?: { restaurantId: string; restaurantName: string }[];
+  };
+}
+
 async function cartItems(token: string) {
   const res = await request(app)
     .get("/api/cart")
@@ -268,21 +316,330 @@ async function cartItems(token: string) {
   return res.body.data.items as { dishId: string; quantity: number }[];
 }
 
-describe("agent discovery and cart flow", () => {
-  it("finds a compliant paneer dish (skips peanut and nonveg) and adds it", async () => {
-    const user = await createUser("agent-add@example.com");
+describe("general conversation", () => {
+  it("introduces itself for identity questions without calling tools", async () => {
+    const user = await createUser("agent-identity@example.com");
     const llm = new StubLlm();
-    llm.queue = [{ action: "add_to_cart", dishSearch: "paneer", quantity: 2 }];
+    llm.queue = [{ action: "ASSISTANT_IDENTITY", generalKind: "identity" }];
     const service = await makeService(llm);
 
-    const { events, text } = await chat(service, user, "order 2 paneer meals");
+    const { events, text } = await chat(service, user, "Who are you?");
+    expect(text).toContain("I'm Genie");
+    expect(text).toContain("Twiggy Genie");
+    expect(events.some((e) => e.type === "tool_start")).toBe(false);
+  });
+
+  it("greets via heuristic fallback for a bare Hi", async () => {
+    const user = await createUser("agent-greet@example.com");
+    const llm = new StubLlm();
+    llm.queue = [null];
+    const service = await makeService(llm);
+
+    const { text } = await chat(service, user, "Hi");
+    expect(text).toContain("I'm Genie");
+    expect(text).toContain("mood for today");
+  });
+
+  it("answers who-are-you via heuristic fallback", async () => {
+    const user = await createUser("agent-who@example.com");
+    const llm = new StubLlm();
+    llm.queue = [null];
+    const service = await makeService(llm);
+
+    const { text } = await chat(service, user, "Who are you?");
+    expect(text).toContain("Twiggy Genie's AI food assistant");
+  });
+
+  it("asks which dish for a quantity-only referent with no context", async () => {
+    const user = await createUser("agent-addtwo@example.com");
+    const llm = new StubLlm();
+    llm.queue = [{ action: "GENERAL_CONVERSATION", generalKind: "other" }];
+    const service = await makeService(llm);
+
+    const { text } = await chat(service, user, "Add two");
+    expect(text).toContain("Which dish would you like to add?");
+  });
+
+  it("asks a clarification for genuinely vague requests", async () => {
+    const user = await createUser("agent-vague@example.com");
+    const llm = new StubLlm();
+    llm.queue = [{ action: "CLARIFICATION", unclear: true }];
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(service, user, "something nice");
+    expect(text).toContain("What would you like to eat?");
+    expect(events.some((e) => e.type === "tool_start")).toBe(false);
+    expect(await cartItems(user.token)).toEqual([]);
+  });
+});
+
+describe("food discovery", () => {
+  it("returns structured recommendations for paneer without adding to cart", async () => {
+    const user = await createUser("agent-discover@example.com");
+    const llm = new StubLlm();
+    llm.queue = [{ action: "FOOD_DISCOVERY", dishSearch: "paneer" }];
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(service, user, "show me paneer dishes");
+    const recommendations = recommendationsOf(events);
+    expect(recommendations?.dishes?.slice(0, 2).map((d) => d.dishId)).toEqual([
+      "D1002",
+      "D1001",
+    ]);
+    // Summary text only: count + one highlight, no full dish list.
+    expect(text).toContain("I found");
+    expect(text).toContain("Paneer Tikka Masala Spicy");
+    expect(text).not.toContain("Paneer Butter Masala");
+    expect(recommendations?.dishes?.[0]).toMatchObject({
+      dishName: "Paneer Tikka Masala Spicy",
+      price: 320,
+      vegType: "veg",
+      available: true,
+    });
+    expect(text).toContain("Paneer Tikka Masala Spicy");
+    // Discovery does not mutate the cart.
+    expect(await cartItems(user.token)).toEqual([]);
+  });
+
+  it("finds dosa from a bare one-word message via heuristic fallback", async () => {
+    const user = await createUser("agent-dosa@example.com");
+    const llm = new StubLlm();
+    llm.queue = [null];
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(service, user, "dosa");
+    const recommendations = recommendationsOf(events);
+    expect(recommendations?.dishes?.map((d) => d.dishId)).toContain("D1005");
+    expect(text).toContain("Masala Dosa");
+    expect(await cartItems(user.token)).toEqual([]);
+  });
+
+  it("understands Hinglish spicy paneer via heuristic fallback", async () => {
+    const user = await createUser("agent-hinglish@example.com");
+    const llm = new StubLlm();
+    llm.queue = [null];
+    const service = await makeService(llm);
+
+    const { events } = await chat(
+      service,
+      user,
+      "Bhai kuch spicy paneer suggest kar",
+    );
+    const recommendations = recommendationsOf(events);
+    expect(recommendations?.dishes?.[0]?.dishId).toBe("D1002");
+  });
+
+  it("distinguishes genuine no-results from tool failures", async () => {
+    const user = await createUser("agent-closed@example.com");
+    const llm = new StubLlm();
+    llm.queue = [{ action: "FOOD_DISCOVERY", dishSearch: "dosa" }];
+    const service = await makeService(llm);
+
+    // Dosa exists at the open restaurant, so discovery succeeds there.
+    const found = await chat(service, user, "get me a dosa");
+    expect(recommendationsOf(found.events)?.dishes?.length).toBeGreaterThan(0);
+
+    // Genuinely empty: sushi does not exist and a ₹1 cap excludes everything.
+    llm.queue = [
+      { action: "FOOD_DISCOVERY", dishSearch: "sushi", maxPricePerItem: 1 },
+    ];
+    const missing = await chat(service, user, "sushi please", found.threadId);
+    expect(missing.text).toContain("couldn't find sushi");
+    expect(recommendationsOf(missing.events)).toBeNull();
+  });
+
+  it("regression: exact user request returns qualifying paneer under ₹300 across restaurants", async () => {
+    const user = await createUser("agent-paneer-regression@example.com");
+    const llm = new StubLlm();
+    llm.queue = [
+      { action: "FOOD_DISCOVERY", dishSearch: "paneer", maxPricePerItem: 300 },
+    ];
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(
+      service,
+      user,
+      "Find me good paneer dishes under ₹300",
+    );
+    const recommendations = recommendationsOf(events);
+    const dishes = recommendations?.dishes ?? [];
+    expect(dishes.length).toBeGreaterThan(0);
+    expect(dishes.length).toBeLessThanOrEqual(6);
+    expect(dishes.every((d) => d.price <= 300)).toBe(true);
+    expect(dishes.map((d) => d.dishId)).not.toContain("D1002"); // ₹320 excluded
+    expect(dishes.map((d) => d.dishId)).toContain("D3001"); // second restaurant
+    expect(text).not.toContain("couldn't find paneer");
+    expect(await cartItems(user.token)).toEqual([]);
+  });
+
+  it("regression: Bangalore city alias still finds dishes (canonicalized)", async () => {
+    const user = await createUser("agent-alias@example.com", {
+      city: "Bangalore",
+    });
+    const llm = new StubLlm();
+    llm.queue = [
+      { action: "FOOD_DISCOVERY", dishSearch: "paneer", maxPricePerItem: 300 },
+    ];
+    const service = await makeService(llm);
+
+    const { events } = await chat(
+      service,
+      user,
+      "Find me good paneer dishes under ₹300",
+    );
+    expect(recommendationsOf(events)?.dishes?.length).toBeGreaterThan(0);
+  });
+
+  it("regression: unknown city falls back instead of returning zero results", async () => {
+    const user = await createUser("agent-unknown-city@example.com", {
+      city: "Nowhereville",
+    });
+    const llm = new StubLlm();
+    llm.queue = [
+      { action: "FOOD_DISCOVERY", dishSearch: "paneer", maxPricePerItem: 300 },
+    ];
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(
+      service,
+      user,
+      "Find me good paneer dishes under ₹300",
+    );
+    expect(recommendationsOf(events)?.dishes?.length).toBeGreaterThan(0);
+    expect(text).not.toContain("couldn't find paneer");
+  });
+
+  it("treats an extraction budget field as the per-item cap", async () => {
+    const user = await createUser("agent-budget-field@example.com");
+    const llm = new StubLlm();
+    llm.queue = [
+      { action: "FOOD_DISCOVERY", dishSearch: "paneer", budget: 310 },
+    ];
+    const service = await makeService(llm);
+
+    const { events } = await chat(service, user, "paneer under 310");
+    const dishes = recommendationsOf(events)?.dishes ?? [];
+    expect(dishes.length).toBeGreaterThan(0);
+    expect(dishes.every((d) => d.price <= 310)).toBe(true);
+    expect(dishes.map((d) => d.dishId)).not.toContain("D1002");
+  });
+
+  it("reports tool failures distinctly from zero results", async () => {
+    const user = await createUser("agent-toolfail@example.com");
+    const llm = new StubLlm();
+    llm.queue = [{ action: "FOOD_DISCOVERY", dishSearch: "paneer" }];
+
+    const ok = (name: string, data: unknown) =>
+      new DynamicStructuredTool({
+        name,
+        description: name,
+        schema: z.object({}).passthrough(),
+        responseFormat: "content_and_artifact",
+        func: async () => ["ok", [{ type: "mcp_structured_content", data }]],
+      });
+    const failingMenu = new DynamicStructuredTool({
+      name: "get_menu",
+      description: "get_menu",
+      schema: z.object({}).passthrough(),
+      responseFormat: "content_and_artifact",
+      func: async () => {
+        throw new Error("Error calling tool get_menu: menu backend exploded");
+      },
+    });
+    const service = await agentModule.createAgentModule({
+      llm,
+      checkpointer: new MemorySaver(),
+      mcpToolsFactory: async () => ({
+        toolsByName: new Map([
+          [
+            "search_restaurants",
+            ok("search_restaurants", {
+              items: [
+                {
+                  id: "R001",
+                  name: "Chaat Hub",
+                  city: "Bengaluru",
+                  cuisine: "North Indian",
+                  rating: 4.5,
+                  isOpen: true,
+                  isAvailable: true,
+                  priceBand: 2,
+                  lat: 13.04,
+                  lng: 77.61,
+                },
+              ],
+              page: 1,
+              limit: 100,
+              total: 1,
+              totalPages: 1,
+            }),
+          ],
+          ["get_menu", failingMenu],
+          [
+            "view_cart",
+            ok("view_cart", {
+              id: null,
+              restaurant: null,
+              items: [],
+              subtotal: 0,
+              totalItemCount: 0,
+            }),
+          ],
+        ]),
+        close: async () => undefined,
+      }),
+    });
+
+    const { text } = await chat(service, user, "paneer please");
+    expect(text).toContain("menu backend exploded");
+    expect(text).not.toContain("couldn't find");
+  });
+
+  it("asks which restaurant for a bare menu lookup", async () => {
+    const user = await createUser("agent-menu-ask@example.com");
+    const llm = new StubLlm();
+    llm.queue = [{ action: "MENU_LOOKUP" }];
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(service, user, "Show me the menu");
+    expect(text).toContain("Which restaurant's menu");
+    expect(
+      events.some((e) => e.type === "tool_start" && e.tool === "get_menu"),
+    ).toBe(false);
+  });
+});
+
+describe("cart modification and multi-turn", () => {
+  it("adds a compliant dish on explicit cart modification", async () => {
+    const user = await createUser("agent-add@example.com");
+    const llm = new StubLlm();
+    llm.queue = [
+      { action: "CART_MODIFICATION", dishSearch: "paneer", quantity: 2 },
+    ];
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(service, user, "add 2 paneer meals");
     expect(text).toContain("Paneer Tikka Masala Spicy");
     expect(
       events.some((e) => e.type === "tool_start" && e.tool === "add_to_cart"),
     ).toBe(true);
-    expect(events.some((e) => e.type === "message_complete")).toBe(true);
     expect(await cartItems(user.token)).toEqual([
       expect.objectContaining({ dishId: "D1002", quantity: 2 }),
+    ]);
+  });
+
+  it("adds the second recommended dish for an ordinal referent", async () => {
+    const user = await createUser("agent-ordinal@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+
+    llm.queue = [{ action: "FOOD_DISCOVERY", dishSearch: "paneer" }];
+    const first = await chat(service, user, "paneer options please");
+
+    llm.queue = [{ action: "CART_MODIFICATION", ordinal: 2 }];
+    await chat(service, user, "add the second one", first.threadId);
+    expect(await cartItems(user.token)).toEqual([
+      expect.objectContaining({ dishId: "D1001", quantity: 1 }),
     ]);
   });
 
@@ -291,10 +648,14 @@ describe("agent discovery and cart flow", () => {
     const llm = new StubLlm();
     const service = await makeService(llm);
 
-    llm.queue = [{ action: "add_to_cart", dishSearch: "paneer", quantity: 2 }];
+    llm.queue = [
+      { action: "CART_MODIFICATION", dishSearch: "paneer", quantity: 2 },
+    ];
     const first = await chat(service, user, "two paneer meals please");
 
-    llm.queue = [{ action: "add_to_cart", quantity: 3, quantityMode: "total" }];
+    llm.queue = [
+      { action: "CART_MODIFICATION", quantity: 3, quantityMode: "total" },
+    ];
     const second = await chat(service, user, "make it three", first.threadId);
     expect(second.text).toContain("Added 1 x");
     expect(await cartItems(user.token)).toEqual([
@@ -307,12 +668,14 @@ describe("agent discovery and cart flow", () => {
     const llm = new StubLlm();
     const service = await makeService(llm);
 
-    llm.queue = [{ action: "add_to_cart", dishSearch: "paneer", quantity: 1 }];
+    llm.queue = [
+      { action: "CART_MODIFICATION", dishSearch: "paneer", quantity: 1 },
+    ];
     const first = await chat(service, user, "add a paneer dish");
 
     llm.queue = [
       {
-        action: "add_to_cart",
+        action: "CART_MODIFICATION",
         dishSearch: "paneer",
         spicePreference: "mild",
         quantity: 1,
@@ -334,58 +697,18 @@ describe("agent discovery and cart flow", () => {
     const llm = new StubLlm();
     llm.queue = [
       {
-        action: "add_to_cart",
+        action: "CART_MODIFICATION",
         dishSearch: "paneer",
         maxPricePerItem: 310,
         quantity: 1,
       },
     ];
     const service = await makeService(llm);
-    const { text } = await chat(service, user, "paneer under 310");
+    const { text } = await chat(service, user, "add paneer under 310");
     expect(text).toContain("Paneer Butter Masala");
     expect(await cartItems(user.token)).toEqual([
       expect.objectContaining({ dishId: "D1001" }),
     ]);
-  });
-
-  it("asks for clarification on a vague request without calling tools", async () => {
-    const user = await createUser("agent-vague@example.com");
-    const llm = new StubLlm();
-    llm.queue = [{ action: "chat", unclear: true }];
-    const service = await makeService(llm);
-
-    const { events, text } = await chat(service, user, "something nice");
-    expect(text).toContain("What would you like to eat?");
-    expect(events.some((e) => e.type === "tool_start")).toBe(false);
-    expect(await cartItems(user.token)).toEqual([]);
-  });
-
-  it("understands Hinglish via the heuristic fallback when the LLM returns nothing", async () => {
-    const user = await createUser("agent-hinglish@example.com");
-    const llm = new StubLlm();
-    llm.queue = [null];
-    const service = await makeService(llm);
-
-    const { text } = await chat(
-      service,
-      user,
-      "Bhai kuch spicy paneer suggest kar",
-    );
-    expect(text).toContain("Paneer Tikka Masala Spicy");
-    expect(await cartItems(user.token)).toEqual([
-      expect.objectContaining({ dishId: "D1002" }),
-    ]);
-  });
-
-  it("does not select dishes from closed restaurants", async () => {
-    const user = await createUser("agent-closed@example.com");
-    const llm = new StubLlm();
-    llm.queue = [{ action: "find_dish", dishSearch: "dosa" }];
-    const service = await makeService(llm);
-
-    const { text } = await chat(service, user, "get me a dosa");
-    expect(text).toContain("couldn't find a dish");
-    expect(await cartItems(user.token)).toEqual([]);
   });
 
   it("persists conversation state across service recreation and enforces thread ownership", async () => {
@@ -393,13 +716,15 @@ describe("agent discovery and cart flow", () => {
     const other = await createUser("agent-persist-other@example.com");
     const checkpointer = new MemorySaver();
     const llm1 = new StubLlm();
-    llm1.queue = [{ action: "add_to_cart", dishSearch: "paneer", quantity: 1 }];
+    llm1.queue = [
+      { action: "CART_MODIFICATION", dishSearch: "paneer", quantity: 1 },
+    ];
     const service1 = await makeService(llm1, checkpointer);
     const first = await chat(service1, user, "add a paneer dish");
 
     const llm2 = new StubLlm();
     llm2.queue = [
-      { action: "add_to_cart", quantity: 2, quantityMode: "total" },
+      { action: "CART_MODIFICATION", quantity: 2, quantityMode: "total" },
     ];
     const service2 = await makeService(llm2, checkpointer);
     await chat(service2, user, "make it two", first.threadId);
@@ -426,17 +751,47 @@ describe("agent discovery and cart flow", () => {
     expect(text).toContain("couldn't connect");
     expect(events.some((e) => e.type === "error")).toBe(true);
   });
+
+  it("updates stored preferences (diet + allergens)", async () => {
+    const user = await createUser("agent-pref@example.com", {
+      diet: "NONVEG",
+      allergens: [],
+    });
+    const llm = new StubLlm();
+    llm.queue = [
+      {
+        action: "PREFERENCE_UPDATE",
+        diet: "veg",
+        allergensToAvoid: ["peanut"],
+      },
+    ];
+    const service = await makeService(llm);
+
+    const { text } = await chat(
+      service,
+      user,
+      "I'm vegetarian and allergic to peanuts",
+    );
+    expect(text).toContain("updated your preferences");
+    const profile = getFake().__profiles.find(
+      (p: { userId: string }) => p.userId === user.userId,
+    )!;
+    expect(profile.diet).toBe("VEG");
+    expect(profile.allergens).toEqual(["peanut"]);
+  });
 });
 
-describe("agent approval security", () => {
+describe("approval security", () => {
   async function previewOrder(
     service: AgentService,
     llm: StubLlm,
     user: { token: string; userId: string },
   ) {
-    llm.queue = [{ action: "add_to_cart", dishSearch: "paneer", quantity: 1 }];
+    llm.queue = [
+      { action: "CART_MODIFICATION", dishSearch: "paneer", quantity: 1 },
+    ];
     const first = await chat(service, user, "add a paneer dish");
-    llm.queue = [{ action: "checkout" }];
+    llm.queue = [{ action: "ORDER_PREVIEW" }];
     const second = await chat(service, user, "checkout please", first.threadId);
     return { threadId: first.threadId, previewTurn: second };
   }
@@ -498,9 +853,11 @@ describe("agent approval security", () => {
     const llm = new StubLlm();
     const service = await makeService(llm);
 
-    llm.queue = [{ action: "add_to_cart", dishSearch: "paneer", quantity: 10 }];
+    llm.queue = [
+      { action: "CART_MODIFICATION", dishSearch: "paneer", quantity: 10 },
+    ];
     const first = await chat(service, user, "ten paneer meals for office");
-    llm.queue = [{ action: "checkout" }];
+    llm.queue = [{ action: "ORDER_PREVIEW" }];
     const previewTurn = await chat(service, user, "checkout", first.threadId);
     expect(previewTurn.awaitingApproval).toBe(true);
     expect(previewTurn.text).toContain("above ₹2,000");
@@ -579,7 +936,9 @@ describe("agent approval security", () => {
     const llm = new StubLlm();
     const service = await makeService(llm);
 
-    llm.queue = [{ action: "add_to_cart", dishSearch: "paneer", quantity: 1 }];
+    llm.queue = [
+      { action: "CART_MODIFICATION", dishSearch: "paneer", quantity: 1 },
+    ];
     const first = await chat(
       service,
       user,
@@ -587,6 +946,26 @@ describe("agent approval security", () => {
     );
     expect(first.awaitingApproval).toBe(false);
     expect(getFake().__orders).toHaveLength(0);
+  });
+
+  it("tracks the latest order without an explicit order id", async () => {
+    const user = await createUser("agent-track-latest@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+    const { threadId } = await previewOrder(service, llm, user);
+    const approved = await service.approve({
+      userId: user.userId,
+      token: user.token,
+      threadId,
+      approved: true,
+    });
+    expect(approved.orderId).toBeDefined();
+
+    // New conversation thread: no lastOrderId in state, backend resolves latest.
+    llm.queue = [{ action: "ORDER_TRACKING" }];
+    const tracked = await chat(service, user, "Track my order");
+    expect(tracked.text).toContain("PLACED");
+    expect(tracked.text).toContain(approved.orderId!);
   });
 });
 
@@ -605,7 +984,7 @@ describe("agent HTTP routes", () => {
   it("streams SSE chat events for an authenticated user and 401s without a token", async () => {
     const user = await createUser("agent-route@example.com");
     const llm = new StubLlm();
-    llm.queue = [{ action: "find_dish", dishSearch: "paneer" }];
+    llm.queue = [{ action: "FOOD_DISCOVERY", dishSearch: "paneer" }];
     const service = await makeService(llm);
     const routeApi = routeApp(service);
 
@@ -621,6 +1000,7 @@ describe("agent HTTP routes", () => {
       .expect(200);
     expect(res.headers["content-type"]).toContain("text/event-stream");
     expect(res.text).toContain("event: message_start");
+    expect(res.text).toContain("event: recommendations");
     expect(res.text).toContain("event: message_complete");
     expect(res.text).toContain("Paneer Tikka Masala Spicy");
 

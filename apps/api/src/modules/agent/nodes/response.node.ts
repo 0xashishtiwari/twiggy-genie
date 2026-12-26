@@ -36,20 +36,117 @@ function num(facts: Record<string, unknown>, key: string): number | null {
  * Template response built only from backend facts in state. This is
  * the fallback whenever no LLM is configured or generation fails —
  * prices, totals and statuses are always exact backend values.
+ * Conversational intents (greetings/identity) always use templates
+ * so the introduction is reliably correct.
  */
 export function templateResponse(state: AgentStateType): string {
   const facts = state.turnFacts;
+  const generalKind = state.intent?.generalKind;
+
+  if (
+    state.intent?.action === "ASSISTANT_IDENTITY" ||
+    generalKind === "identity"
+  ) {
+    return (
+      "I'm Genie, Twiggy Genie's AI food assistant. I can find dishes from " +
+      "real menus, check them against your diet, allergens and budget, build " +
+      "your cart, and place your order only after you approve a preview. " +
+      "Try: “Spicy paneer under ₹300, no peanuts.”"
+    );
+  }
+  if (generalKind === "greeting") {
+    return "Hi! I'm Genie. What are you in the mood for today?";
+  }
+  if (generalKind === "capabilities" || generalKind === "help") {
+    return (
+      "I can search restaurants and dishes, show menus, add items to your " +
+      "cart, and track or cancel your orders. Tell me a dish, a craving or a " +
+      "budget to start — for example, “dosa under ₹250”."
+    );
+  }
+  if (generalKind === "thanks") {
+    return "You're welcome! Anything else you'd like to order?";
+  }
+
   switch (state.turnOutcome) {
     case "clarification":
       return (
         state.pendingClarification ??
         "Could you tell me what you'd like to eat?"
       );
-    case "no_match":
-      return (
-        state.pendingClarification ??
-        "I couldn't find a dish matching your preferences right now."
+    case "general":
+      return "I can help you find food, manage your cart, or track an order. What sounds good?";
+    case "dishes_found": {
+      const alternatives = facts["alternatives"] === true;
+      const query = str(facts, "query");
+      const count = num(facts, "count");
+      const restaurantCount = num(facts, "restaurantCount");
+      const cap = num(facts, "maxPricePerItem");
+      const highlight = facts["highlight"] as
+        | { dishName?: unknown; restaurantName?: unknown; price?: unknown }
+        | null
+        | undefined;
+      const highlightText =
+        highlight &&
+        typeof highlight.dishName === "string" &&
+        typeof highlight.price === "number"
+          ? ` ${highlight.dishName}` +
+            (typeof highlight.restaurantName === "string"
+              ? ` (${highlight.restaurantName})`
+              : "") +
+            ` at ₹${highlight.price} looks like a good choice.`
+          : "";
+      const foundText =
+        count !== null
+          ? `I found ${count} option${count === 1 ? "" : "s"}`
+          : "I found some options";
+      const fromText =
+        restaurantCount !== null && restaurantCount > 0
+          ? ` from ${restaurantCount} restaurant${restaurantCount === 1 ? "" : "s"}`
+          : "";
+      const capText = cap !== null ? ` under ₹${cap}` : "";
+      const intro = alternatives
+        ? `No exact match for ${query ?? "that"}, but ${foundText}${capText}${fromText} fit your preferences.${highlightText}`
+        : `${foundText}${query ? ` for ${query}` : ""}${capText}${fromText}.${highlightText}`;
+      return `${intro} Tap Add on any card, or tell me “add the second one”.`;
+    }
+    case "menu_found": {
+      const restaurantName = str(facts, "restaurantName") ?? "That restaurant";
+      const count = num(facts, "count") ?? 0;
+      return `${restaurantName}'s menu — ${count} dish(es) shown below. Tap Add on a card or name a dish to add it.`;
+    }
+    case "restaurants_found": {
+      const restaurants = facts["restaurants"] as
+        | { restaurantName?: unknown; cuisine?: unknown; rating?: unknown }[]
+        | undefined;
+      if (!restaurants || restaurants.length === 0) {
+        return "I couldn't find an open restaurant matching that right now.";
+      }
+      const lines = restaurants.map(
+        (r) =>
+          `- ${String(r.restaurantName ?? "Restaurant")} (${String(r.cuisine ?? "")}, rated ${String(r.rating ?? "")})`,
       );
+      return `Here are open restaurants:\n${lines.join("\n")}\nTell me a restaurant or dish and I'll show its menu.`;
+    }
+    case "no_results": {
+      const query = str(facts, "query") ?? "matching dishes";
+      return (
+        `I searched real menus but couldn't find ${query} that fits your ` +
+        "diet, allergens and budget right now. Try a different dish, or tell " +
+        "me a cuisine or budget and I'll look again."
+      );
+    }
+    case "preference_updated": {
+      const changed = facts["changedFields"];
+      const labels = Array.isArray(changed)
+        ? changed.filter((v): v is string => typeof v === "string")
+        : [];
+      return `Done — updated your preferences${labels.length > 0 ? ` (${labels.join(", ")})` : ""}. I'll use them from now on.`;
+    }
+    case "unsupported_cart_action":
+      return "I can't remove items from this chat yet — use the − or trash buttons in your cart panel and it will update everywhere.";
+    case "no_orders":
+      return "You don't have any orders yet. Once you place one, I can track it here.";
     case "dish_added": {
       const dishName = str(facts, "dishName") ?? "That dish";
       const quantity = num(facts, "quantityAdded") ?? 1;
@@ -79,17 +176,6 @@ export function templateResponse(state: AgentStateType): string {
           `- ${item.dishName} x${item.quantity} at ₹${item.unitPrice} = ₹${item.itemTotal}`,
       );
       return `Your cart (${cart.restaurantName ?? ""}) subtotal ₹${cart.subtotal}:\n${lines.join("\n")}`;
-    }
-    case "restaurants_found": {
-      const restaurants = facts["restaurants"] as
-        { name: string; cuisine: string; rating: number }[] | undefined;
-      if (!restaurants || restaurants.length === 0) {
-        return "I couldn't find an open restaurant matching that right now.";
-      }
-      const lines = restaurants.map(
-        (r) => `- ${r.name} (${r.cuisine}, rating ${r.rating})`,
-      );
-      return `Here are open restaurants:\n${lines.join("\n")}\nTell me a restaurant or dish and I'll show its menu.`;
     }
     case "order_tracked": {
       const status = str(facts, "status") ?? "unknown";
@@ -128,17 +214,21 @@ export function templateResponse(state: AgentStateType): string {
 }
 
 /**
- * Final user-facing message. Uses the LLM to phrase the reply from
- * backend facts when configured (facts exclude credentials and
- * confirmation IDs); falls back to the exact template otherwise.
+ * Final user-facing message. Conversational intents always use the
+ * deterministic template; other turns use LLM phrasing from backend
+ * facts when configured (facts exclude credentials and confirmation
+ * IDs), falling back to the exact template otherwise.
  */
 export async function responseNode(
   state: AgentStateType,
   config?: RunnableConfig,
 ): Promise<Partial<AgentStateType>> {
   const { agentLlm } = runtimeFromConfig(config);
+  const deterministicOnly =
+    state.intent?.action === "ASSISTANT_IDENTITY" ||
+    state.intent?.action === "GENERAL_CONVERSATION";
   let text: string | null = null;
-  if (agentLlm) {
+  if (agentLlm && !deterministicOnly) {
     try {
       const pendingWithoutId = state.pendingPreview
         ? { ...state.pendingPreview, confirmationId: undefined }

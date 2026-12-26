@@ -1,35 +1,48 @@
+import type { AgentPreview } from "@/lib/api/types";
+
 export interface Restaurant {
   id: string;
   name: string;
-  image: string;
+  /** Backend catalogue has no restaurant images; optional for future use. */
+  image?: string;
   rating: number;
-  ratingCount: number;
+  ratingCount?: number;
   cuisines: string[];
-  etaMinutes: string;
-  etaMin: number;
-  etaMax: number;
+  etaMinutes?: string;
+  etaMin?: number;
+  etaMax?: number;
   area: string;
+  city: string;
   isOpen: boolean;
-  deliveryFee: number;
-  costForTwo: number;
+  priceBand: number;
   description: string;
 }
+
+export type VegType = "veg" | "egg" | "nonveg";
 
 export interface Dish {
   id: string;
   restaurantId: string;
+  restaurantName?: string;
   name: string;
+  /** Backend dishes carry no description text; empty unless provided later. */
   description: string;
   price: number;
-  image: string;
+  /** Backend catalogue has no dish images; optional for future use. */
+  image?: string;
+  vegType: VegType;
   isVegetarian: boolean;
+  jainFriendly: boolean;
   rating: number;
   calories?: number;
   spiceLevel?: "Mild" | "Medium" | "Hot";
+  spiceLevelValue: number;
   allergens: string[];
   tags: string[];
   isPopular?: boolean;
   prepMinutes: number;
+  /** False when the dish's restaurant is currently unavailable. */
+  available?: boolean;
 }
 
 export interface CartItem {
@@ -42,7 +55,8 @@ export interface OrderLine {
   name: string;
   price: number;
   quantity: number;
-  image: string;
+  itemTotal: number;
+  image?: string;
 }
 
 export interface Order {
@@ -53,15 +67,20 @@ export interface Order {
   subtotal: number;
   deliveryFee: number;
   total: number;
+  /** Display-formatted creation time. */
   placedAt: string;
-  status: "Delivered" | "Preparing" | "Confirmed";
+  createdAt?: string;
+  /** Backend lifecycle status: PLACED | ACCEPTED | PREPARING | OUT_FOR_DELIVERY | DELIVERED | CANCELLED. */
+  status: string;
   address: string;
+  estimatedDeliveryAt?: string | null;
+  cancellationReason?: string | null;
 }
 
 export interface ToolStep {
   id: string;
   label: string;
-  status: "pending" | "active" | "done";
+  status: "pending" | "active" | "done" | "error";
 }
 
 export type MessageRole = "user" | "assistant";
@@ -75,11 +94,18 @@ export interface ChatMessage {
   toolSteps?: ToolStep[];
   suggestions?: string[];
   isStreaming?: boolean;
+  /** Backend checkout preview awaiting explicit approval. */
+  preview?: AgentPreview | null;
+  approvalState?: "awaiting" | "placed" | "rejected" | "failed";
+  isApproving?: boolean;
+  errorMessage?: string;
   createdAt: number;
 }
 
 export interface Conversation {
   id: string;
+  /** Backend LangGraph thread id once the server has created the thread. */
+  backendThreadId?: string;
   title: string;
   preview: string;
   updatedAtLabel: string;
@@ -94,31 +120,4 @@ export interface UserProfile {
   vegOnly: boolean;
   spicePreference: "Mild" | "Medium" | "Hot";
   notifications: boolean;
-}
-
-export type CartAction =
-  | { type: "add"; dishId: string; quantity: number }
-  | { type: "remove"; dishId: string }
-  | { type: "setQuantity"; dishId: string; quantity: number }
-  | { type: "clear" }
-  | { type: "selectRestaurant"; restaurantId: string; clearCart: boolean };
-
-export interface EngineContext {
-  dishes: Dish[];
-  restaurants: Restaurant[];
-  cartItems: CartItem[];
-  selectedRestaurantId: string | null;
-  lastDishIds: string[];
-  lastAddedDishId: string | null;
-  vegOnly: boolean;
-}
-
-export interface EngineResult {
-  reply: string;
-  toolSteps: string[];
-  restaurantIds: string[];
-  dishIds: string[];
-  cartActions: CartAction[];
-  openPreview?: boolean;
-  suggestions?: string[];
 }

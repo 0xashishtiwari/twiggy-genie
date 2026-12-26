@@ -80,7 +80,10 @@ export function makePixels(
   return blocks;
 }
 
-export function pixelStyle(block: PixelBlock, index: number): React.CSSProperties {
+export function pixelStyle(
+  block: PixelBlock,
+  index: number,
+): React.CSSProperties {
   // Phase the twinkle by horizontal position so a slow wave of light
   // travels across the field instead of blocks blinking at random.
   const waveDelay = -parseFloat(block.left) * 0.045 - (index % 3) * 0.35;

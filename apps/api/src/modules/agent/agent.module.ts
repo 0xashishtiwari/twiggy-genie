@@ -23,10 +23,8 @@ import {
  * returns null (unknown) rather than guessing. Token usage itself
  * is always recorded when the provider reports it.
  */
-const GEMINI_PRICE_PER_MTOK: Record<
-  string,
-  { input: number; output: number }
-> = {};
+const GEMINI_PRICE_PER_MTOK: Record<string, { input: number; output: number }> =
+  {};
 
 export function estimateGeminiCostUsd(
   model: string,

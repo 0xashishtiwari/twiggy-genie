@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ChevronDown } from "lucide-react";
 import {
   PIXEL_COLORS,
   mulberry32,
@@ -15,6 +16,8 @@ gsap.registerPlugin(ScrollTrigger);
 /**
  * Dense stepped pixel clusters hugging the edges and corners, with
  * small speckles spilling into the falloff zone, like dithered clouds.
+ * Density is deliberately restrained so the field frames the
+ * headline instead of competing with it.
  */
 function makeFramePixels(seed: number, count: number): PixelBlock[] {
   const rand = mulberry32(seed);
@@ -73,13 +76,11 @@ function makeSpeckles(seed: number, count: number): PixelBlock[] {
 }
 
 const FRAME_PIXELS: PixelBlock[] = [
-  ...makeFramePixels(11, 340),
-  ...makeSpeckles(23, 160),
+  ...makeFramePixels(11, 150),
+  ...makeSpeckles(23, 50),
 ];
 
-
-// The inline pixel chip inside the headline. It grows on scroll and
-// hands over to the full pixel frame as the headline words fade out.
+// The inline pixel chip inside the headline.
 const CHIP_CELLS: string[] = (() => {
   const rand = mulberry32(7);
   return Array.from({ length: 12 }, () => {
@@ -87,7 +88,6 @@ const CHIP_CELLS: string[] = (() => {
     return PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "#0091FF";
   });
 })();
-
 
 const HEADLINE_LINES: string[][] = [
   ["Good", "__CHIP__", "food,"],
@@ -99,8 +99,6 @@ export function Hero() {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const frameInnerRef = useRef<HTMLDivElement | null>(null);
   const contentInnerRef = useRef<HTMLDivElement | null>(null);
-  const chipRef = useRef<HTMLSpanElement | null>(null);
-  const paragraphRef = useRef<HTMLParagraphElement | null>(null);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -112,7 +110,8 @@ export function Hero() {
     const ctx = gsap.context(() => {
       const words = gsap.utils.toArray<HTMLElement>(".hero-word");
 
-      // Entrance: headline words rise through their masks, paragraph fades in.
+      // Entrance: headline words rise through their masks, then the
+      // paragraph, calls to action and trust points fade in.
       gsap.fromTo(
         words,
         { yPercent: 115, rotate: 3 },
@@ -125,37 +124,34 @@ export function Hero() {
           delay: 0.15,
         },
       );
-      gsap.fromTo(
-        paragraphRef.current,
-        { opacity: 0, y: 18 },
-        { opacity: 1, y: 0, duration: 0.6, delay: 0.75, ease: "power3.out" },
-      );
-
-      // Scroll sequence: words fade and lift away, the inline pixel
-      // chip expands into a square and dissolves while the frame
-      // drifts outward. Near the end the paragraph fades too, so the
-      // pinned hero releases cleanly into the next section.
-      const tl = gsap.timeline({
+      // Gentle scroll parallax without pinning: the frame drifts and
+      // scales slightly as the hero leaves, content stays readable
+      // throughout (no fade-out).
+      gsap.to(frameRef.current, {
+        y: 60,
+        scale: 1.05,
+        ease: "none",
         scrollTrigger: {
           trigger: sectionRef.current,
           start: "top top",
-          end: "+=100%",
+          end: "bottom top",
           scrub: 0.6,
-          pin: true,
+        },
+      });
+      gsap.to(contentInnerRef.current, {
+        y: -24,
+        ease: "none",
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.6,
         },
       });
 
-      tl.to(words, { opacity: 0, y: -40, stagger: 0.04, duration: 0.35, ease: "power1.inOut" }, 0.05)
-        .to(chipRef.current, { scale: 3.2, duration: 0.45, ease: "power2.inOut" }, 0)
-        .to(chipRef.current, { opacity: 0, duration: 0.18, ease: "power1.out" }, 0.38)
-        .to(frameRef.current, { y: 110, scale: 1.06, duration: 1, ease: "none" }, 0)
-        .to(paragraphRef.current, { y: -24, duration: 1, ease: "none" }, 0)
-        .to(paragraphRef.current, { opacity: 0, duration: 0.18, ease: "power1.in" }, 0.82);
-
-      // Pointer parallax with eased quickTo followers, cleaned up with
-      // the context on unmount.
+      // Subtle pointer parallax on hover-capable devices only.
       const section = sectionRef.current;
-      if (section) {
+      if (section && window.matchMedia("(hover: hover)").matches) {
         const frameX = gsap.quickTo(frameInnerRef.current, "x", {
           duration: 0.7,
           ease: "power3",
@@ -176,14 +172,13 @@ export function Hero() {
           const rect = section.getBoundingClientRect();
           const nx = (event.clientX - rect.left) / rect.width - 0.5;
           const ny = (event.clientY - rect.top) / rect.height - 0.5;
-          frameX(nx * 14);
-          frameY(ny * 10);
-          contentX(nx * -18);
-          contentY(ny * -12);
+          frameX(nx * 7);
+          frameY(ny * 5);
+          contentX(nx * -9);
+          contentY(ny * -6);
         };
         section.addEventListener("mousemove", onMove);
-        cleanupPointer = () =>
-          section.removeEventListener("mousemove", onMove);
+        cleanupPointer = () => section.removeEventListener("mousemove", onMove);
       }
     }, sectionRef);
 
@@ -199,8 +194,8 @@ export function Hero() {
       ref={sectionRef}
       className="relative bg-white text-neutral-950"
     >
-      <div className="relative flex h-svh items-center justify-center overflow-hidden px-5">
-        <div ref={frameRef} aria-hidden className="absolute inset-0">
+      <div className="relative flex min-h-svh items-center justify-center overflow-hidden px-5 py-32">
+        <div ref={frameRef} aria-hidden className="absolute inset-0 opacity-75">
           <div ref={frameInnerRef} className="absolute inset-0">
             {FRAME_PIXELS.map((block, i) => (
               <span
@@ -226,15 +221,14 @@ export function Hero() {
 
         <div ref={contentInnerRef} className="relative z-10 w-full">
           <div className="mx-auto w-full max-w-[1240px] text-center">
-            <h1 className="font-serif text-[clamp(2.4rem,10.5vw,8.5rem)] font-bold italic leading-[0.98] tracking-[-0.02em]">
+            <h1 className="font-serif text-[clamp(2.4rem,9.5vw,7rem)] font-bold italic leading-[0.98] tracking-[-0.02em]">
               {HEADLINE_LINES.map((line, lineIndex) => (
                 <span key={lineIndex} className="block">
                   {line.map((word, wordIndex) =>
                     word === "__CHIP__" ? (
                       <span
                         key="chip"
-                        ref={chipRef}
-                        className="mx-[0.06em] inline-block origin-center align-[-0.04em] will-change-transform"
+                        className="mx-[0.06em] inline-block origin-center align-[-0.04em]"
                       >
                         <span className="relative block size-[0.58em]">
                           <span className="absolute inset-0 grid grid-cols-4 grid-rows-3 gap-[2px]">
@@ -263,18 +257,17 @@ export function Hero() {
                 </span>
               ))}
             </h1>
-
-            <p
-              ref={paragraphRef}
-              className="mx-auto max-w-[560px] pt-7 text-[16px] leading-relaxed text-neutral-700 sm:text-[17px]"
-            >
-              Twiggy Genie brings food ordering into AI conversations. Ask in
-              natural language, and Genie checks restaurants, menus, diet,
-              allergens and budget, builds your cart, and waits for your
-              approval before anything is placed.
-            </p>
           </div>
         </div>
+
+        <a
+          href="#discover"
+          aria-label="Scroll to discover"
+          className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-1 text-[11px] font-medium uppercase tracking-[0.18em] text-neutral-400 transition hover:text-neutral-950 md:flex"
+        >
+          Scroll
+          <ChevronDown className="size-4 animate-bounce" aria-hidden />
+        </a>
       </div>
     </section>
   );

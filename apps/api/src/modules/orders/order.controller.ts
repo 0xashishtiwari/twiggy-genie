@@ -18,6 +18,7 @@ function requireUserId(req: Request): string {
 export const listOrders = asyncHandler(async (req: Request, res: Response) => {
   const query = req.query as unknown as OrderListQuery;
   const data = await orderService.listOrders(requireUserId(req), query);
+  res.setHeader("Cache-Control", "no-store");
   res.status(200).json({
     success: true,
     message: "Orders fetched successfully",
@@ -28,6 +29,7 @@ export const listOrders = asyncHandler(async (req: Request, res: Response) => {
 export const getOrder = asyncHandler(async (req: Request, res: Response) => {
   const { orderId } = req.params as unknown as OrderIdParams;
   const data = await orderService.getOrder(requireUserId(req), orderId);
+  res.setHeader("Cache-Control", "no-store");
   res.status(200).json({
     success: true,
     message: "Order fetched successfully",
@@ -38,6 +40,7 @@ export const getOrder = asyncHandler(async (req: Request, res: Response) => {
 export const trackOrder = asyncHandler(async (req: Request, res: Response) => {
   const { orderId } = req.params as unknown as OrderIdParams;
   const data = await orderService.trackOrder(requireUserId(req), orderId);
+  res.setHeader("Cache-Control", "no-store");
   res.status(200).json({
     success: true,
     message: "Order tracking fetched successfully",

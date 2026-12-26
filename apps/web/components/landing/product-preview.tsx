@@ -16,7 +16,7 @@ const POINTS = [
   },
   {
     title: "Yours to edit",
-    copy: "Ask Genie to make it two, swap a dish, or start over. The ticket updates as you talk.",
+    copy: "Ask Genie to make it two or pick another dish. The ticket updates as you talk.",
   },
 ];
 
@@ -39,14 +39,18 @@ function TicketRow({
       transition={{ duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] }}
       className="flex items-baseline font-mono text-[13px] uppercase tracking-wide"
     >
-      <span className={strong ? "font-bold text-neutral-950" : "text-neutral-700"}>
+      <span
+        className={strong ? "font-bold text-neutral-950" : "text-neutral-700"}
+      >
         {label}
       </span>
       <span
         aria-hidden
         className="mx-2.5 flex-1 -translate-y-0.5 border-b-2 border-dotted border-neutral-950/30"
       />
-      <span className={strong ? "font-bold text-neutral-950" : "text-neutral-700"}>
+      <span
+        className={strong ? "font-bold text-neutral-950" : "text-neutral-700"}
+      >
         {value}
       </span>
     </motion.div>
@@ -55,7 +59,10 @@ function TicketRow({
 
 export function ProductPreview() {
   return (
-    <section id="discover" className="bg-neutral-950 py-24 text-white sm:py-32">
+    <section
+      id="discover"
+      className="overflow-x-clip bg-neutral-950 py-24 text-white sm:py-32"
+    >
       <div className="mx-auto grid w-full max-w-[1280px] items-center gap-14 px-5 sm:px-8 lg:grid-cols-2 lg:gap-20">
         <Reveal>
           <h2 className="max-w-[480px] font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] sm:text-6xl">
@@ -110,7 +117,11 @@ export function ProductPreview() {
               </p>
 
               <div className="mt-6 space-y-2.5 border-t-2 border-dashed border-neutral-950/20 pt-5">
-                <TicketRow label="Paneer Butter Masala × 1" value="₹279" delay={0.05} />
+                <TicketRow
+                  label="Paneer Butter Masala × 1"
+                  value="₹279"
+                  delay={0.05}
+                />
                 <TicketRow label="Garlic Naan × 2" value="₹158" delay={0.12} />
                 <TicketRow label="Gulab Jamun × 1" value="₹129" delay={0.19} />
               </div>
@@ -126,11 +137,11 @@ export function ProductPreview() {
               <div className="relative mt-6 border-t-2 border-dashed border-neutral-950/25 pt-6">
                 <span
                   aria-hidden
-                  className="absolute -left-[43px] top-0 size-6 -translate-y-1/2 rounded-full bg-neutral-950"
+                  className="absolute -left-10 top-0 size-6 -translate-y-1/2 rounded-full bg-neutral-950"
                 />
                 <span
                   aria-hidden
-                  className="absolute -right-[43px] top-0 size-6 -translate-y-1/2 rounded-full bg-neutral-950"
+                  className="absolute -right-10 top-0 size-6 -translate-y-1/2 rounded-full bg-neutral-950"
                 />
                 <p className="text-center font-mono text-[12px] uppercase tracking-widest text-neutral-500">
                   Nothing placed yet

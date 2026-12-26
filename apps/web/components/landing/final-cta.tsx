@@ -14,36 +14,33 @@ export function FinalCta() {
         </h2>
         <p className="mx-auto max-w-[460px] pt-6 text-[16.5px] leading-relaxed text-neutral-600">
           Say what you are craving, in Genie or through any compatible
-          assistant. Genie searches menus through MCP, builds the preview,
-          and waits for your confirmation.
+          assistant. Genie searches menus through MCP, builds the preview, and
+          waits for your confirmation.
         </p>
-        <div className="flex items-center justify-center gap-2.5 pt-9">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-9">
           <motion.a
             href="/chat"
-            whileHover={{ scale: 1.04 }}
+            whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
             transition={{ type: "spring", stiffness: 400, damping: 22 }}
-            className="inline-flex h-12 items-center rounded-full bg-neutral-950 px-6 text-[15px] font-medium text-white transition-colors hover:bg-neutral-800"
+            className="inline-flex h-12 items-center gap-2 rounded-full bg-neutral-950 px-7 text-[15px] font-medium text-white transition-colors hover:bg-neutral-800"
           >
             Start ordering
+            <ArrowUpRight className="size-4" />
           </motion.a>
-          <motion.a
-            href="/chat"
-            aria-label="Open Twiggy Genie"
-            whileHover={{ scale: 1.06 }}
-            whileTap={{ scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 400, damping: 22 }}
-            className="flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white transition-colors hover:bg-neutral-800"
+          <a
+            href="#how"
+            className="inline-flex h-12 items-center rounded-full border border-neutral-950/15 bg-white px-7 text-[15px] font-medium text-neutral-950 transition hover:border-neutral-950/35 hover:bg-neutral-50 active:scale-[0.98]"
           >
-            <ArrowUpRight className="size-5" />
-          </motion.a>
+            See how it works
+          </a>
         </div>
         <p className="pt-6 text-[12.5px] text-neutral-500">
           Free to try. Orders go through only when you confirm.
         </p>
       </Reveal>
 
-      <PixelStrip className="mt-16 h-28 sm:h-36" />
+      <PixelStrip className="mt-14 h-10" />
     </section>
   );
 }

@@ -18,23 +18,38 @@ export function Footer() {
           One commerce backend. One MCP interface. Multiple AI experiences.
         </p>
 
-        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
-          <Link href="#how" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
+        <nav
+          aria-label="Footer"
+          className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2"
+        >
+          <Link
+            href="#how"
+            className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950"
+          >
             How it works
           </Link>
-          <Link href="#discover" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
+          <Link
+            href="#discover"
+            className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950"
+          >
             Discover
           </Link>
-          <Link href="#about" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
+          <Link
+            href="#about"
+            className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950"
+          >
             About
           </Link>
-          <Link href="/chat" className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950">
+          <Link
+            href="/chat"
+            className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950"
+          >
             Open Genie
           </Link>
         </nav>
 
         <p className="text-center text-[12.5px] text-neutral-500">
-          © 2026 Twiggy Genie · Bengaluru
+          © {new Date().getFullYear()} Twiggy Genie · Bengaluru
         </p>
       </div>
     </footer>

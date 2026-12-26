@@ -17,6 +17,10 @@ function requireUserId(req: Request): string {
 
 export const getCart = asyncHandler(async (req: Request, res: Response) => {
   const data = await cartService.getCart(requireUserId(req));
+  // Private per-user state must never be served from HTTP caches:
+  // conditional GETs (ETag/304) caused stale empty-cart reads after
+  // agent-side cart mutations.
+  res.setHeader("Cache-Control", "no-store");
   res.status(200).json({
     success: true,
     message: "Cart fetched successfully",

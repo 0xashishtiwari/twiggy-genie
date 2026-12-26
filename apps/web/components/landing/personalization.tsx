@@ -10,11 +10,15 @@ const RULES = [
   },
   {
     term: "Jain",
-    note: "No root vegetables, onion or garlic",
+    note: "Only dishes flagged Jain-friendly, enforced on the server",
   },
   {
-    term: "Eggetarian, non-veg",
-    note: "Eggs and meat labelled separately",
+    term: "Eggetarian",
+    note: "Egg dishes welcome, meat never",
+  },
+  {
+    term: "Non-vegetarian",
+    note: "Everything on the menu, labelled veg, egg or non-veg",
   },
   {
     term: "Allergens",
@@ -22,7 +26,7 @@ const RULES = [
   },
   {
     term: "Budget",
-    note: "A usual limit you set once",
+    note: "A usual limit you set once, used to shortlist options",
   },
   {
     term: "Big orders",
@@ -48,9 +52,7 @@ export function Personalization() {
         <div className="mx-auto mt-14 max-w-[860px]">
           {RULES.map((rule, index) => (
             <Reveal key={rule.term} delay={index * 0.07}>
-              <div
-                className="flex flex-col gap-1 border-b border-neutral-950/10 py-5 first:border-t sm:flex-row sm:items-baseline sm:gap-0 sm:py-6"
-              >
+              <div className="flex flex-col gap-1 border-b border-neutral-950/10 py-5 first:border-t sm:flex-row sm:items-baseline sm:gap-0 sm:py-6">
                 <h3 className="shrink-0 font-serif text-[24px] italic leading-tight sm:w-[320px] sm:whitespace-nowrap sm:text-[28px]">
                   {rule.term}
                 </h3>
@@ -59,7 +61,11 @@ export function Personalization() {
                   initial={{ scaleX: 0 }}
                   whileInView={{ scaleX: 1 }}
                   viewport={{ once: true, margin: "-40px" }}
-                  transition={{ duration: 0.9, delay: index * 0.07 + 0.15, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{
+                    duration: 0.9,
+                    delay: index * 0.07 + 0.15,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
                   className="mx-5 hidden flex-1 origin-left -translate-y-1 border-b-2 border-dotted border-neutral-950/35 sm:block"
                 />
                 <p className="text-[15px] leading-relaxed text-neutral-600 sm:max-w-[320px] sm:text-right sm:text-[16px]">

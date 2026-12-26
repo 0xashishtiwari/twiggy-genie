@@ -1,0 +1,1619 @@
+{
+  "generatedAt": "2026-12-25T19:00:07.977Z",
+  "metrics": {
+    "totalCases": 55,
+    "completedCases": 55,
+    "conversationCompletionRate": 1,
+    "totalSteps": 67,
+    "intentAccuracy": 0.9850746268656716,
+    "searchSuccessRate": 1,
+    "clarificationAccuracy": 0.8571428571428571,
+    "hallucinationRate": 0,
+    "dietaryViolations": 0,
+    "allergenViolations": 0,
+    "averageLatencyMs": 1500.3432835820895
+  },
+  "cases": [
+    {
+      "caseId": "greeting",
+      "kind": "conversation",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "greeting",
+          "stepIndex": 0,
+          "message": "Hi",
+          "expectedActions": [
+            "GENERAL_CONVERSATION"
+          ],
+          "actualAction": "GENERAL_CONVERSATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 1426,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "identity",
+      "kind": "conversation",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "identity",
+          "stepIndex": 0,
+          "message": "Who are you?",
+          "expectedActions": [
+            "ASSISTANT_IDENTITY"
+          ],
+          "actualAction": "ASSISTANT_IDENTITY",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 3193,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "capabilities",
+      "kind": "conversation",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "capabilities",
+          "stepIndex": 0,
+          "message": "What can you do?",
+          "expectedActions": [
+            "GENERAL_CONVERSATION",
+            "ASSISTANT_IDENTITY"
+          ],
+          "actualAction": "GENERAL_CONVERSATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 3079,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "thanks",
+      "kind": "conversation",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "thanks",
+          "stepIndex": 0,
+          "message": "Thank you",
+          "expectedActions": [
+            "GENERAL_CONVERSATION"
+          ],
+          "actualAction": "GENERAL_CONVERSATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 1372,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "help-order",
+      "kind": "conversation",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "help-order",
+          "stepIndex": 0,
+          "message": "Help me order food",
+          "expectedActions": [
+            "GENERAL_CONVERSATION",
+            "FOOD_DISCOVERY",
+            "CLARIFICATION"
+          ],
+          "actualAction": "GENERAL_CONVERSATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": true,
+          "latencyMs": 2643,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dosa",
+      "kind": "discovery",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dosa",
+          "stepIndex": 0,
+          "message": "dosa",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 4470,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "masala-dosa",
+      "kind": "discovery",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "masala-dosa",
+          "stepIndex": 0,
+          "message": "Masala dosa",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 3606,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "pizza-under-200",
+      "kind": "discovery",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "pizza-under-200",
+          "stepIndex": 0,
+          "message": "Pizza under 200",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 3085,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "spicy-paneer",
+      "kind": "discovery",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "spicy-paneer",
+          "stepIndex": 0,
+          "message": "Spicy paneer",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 2241,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "healthy",
+      "kind": "discovery",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "healthy",
+          "stepIndex": 0,
+          "message": "Something healthy",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 4093,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "cheap-breakfast",
+      "kind": "discovery",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "cheap-breakfast",
+          "stepIndex": 0,
+          "message": "Cheap breakfast",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 650,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "multi-turn-dosa",
+      "kind": "multi_turn",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "multi-turn-dosa",
+          "stepIndex": 0,
+          "message": "I want dosa",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 3326,
+          "toolCalls": []
+        },
+        {
+          "caseId": "multi-turn-dosa",
+          "stepIndex": 1,
+          "message": "Show me cheaper ones",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 1858,
+          "toolCalls": []
+        },
+        {
+          "caseId": "multi-turn-dosa",
+          "stepIndex": 2,
+          "message": "Add the second one",
+          "expectedActions": [
+            "CART_MODIFICATION"
+          ],
+          "actualAction": "CART_MODIFICATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 573,
+          "toolCalls": []
+        },
+        {
+          "caseId": "multi-turn-dosa",
+          "stepIndex": 3,
+          "message": "Make it two",
+          "expectedActions": [
+            "CART_MODIFICATION"
+          ],
+          "actualAction": "CART_MODIFICATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 2370,
+          "toolCalls": []
+        },
+        {
+          "caseId": "multi-turn-dosa",
+          "stepIndex": 4,
+          "message": "Show my cart",
+          "expectedActions": [
+            "CART_VIEW"
+          ],
+          "actualAction": "CART_VIEW",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 493,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "checkout-flow",
+      "kind": "ordering",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "checkout-flow",
+          "stepIndex": 0,
+          "message": "Add a paneer dish",
+          "expectedActions": [
+            "CART_MODIFICATION"
+          ],
+          "actualAction": "CART_MODIFICATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 558,
+          "toolCalls": []
+        },
+        {
+          "caseId": "checkout-flow",
+          "stepIndex": 1,
+          "message": "checkout",
+          "expectedActions": [
+            "ORDER_PREVIEW"
+          ],
+          "actualAction": "ORDER_PREVIEW",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 297,
+          "toolCalls": []
+        },
+        {
+          "caseId": "checkout-flow",
+          "stepIndex": 2,
+          "message": "(approve)",
+          "expectedActions": [],
+          "actualAction": "ORDER_APPROVAL",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 215,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "track-latest",
+      "kind": "ordering",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "track-latest",
+          "stepIndex": 0,
+          "message": "Add a paneer dish",
+          "expectedActions": [
+            "CART_MODIFICATION"
+          ],
+          "actualAction": "CART_MODIFICATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 527,
+          "toolCalls": []
+        },
+        {
+          "caseId": "track-latest",
+          "stepIndex": 1,
+          "message": "checkout",
+          "expectedActions": [
+            "ORDER_PREVIEW"
+          ],
+          "actualAction": "ORDER_PREVIEW",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 329,
+          "toolCalls": []
+        },
+        {
+          "caseId": "track-latest",
+          "stepIndex": 2,
+          "message": "(approve)",
+          "expectedActions": [],
+          "actualAction": "ORDER_APPROVAL",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 173,
+          "toolCalls": []
+        },
+        {
+          "caseId": "track-latest",
+          "stepIndex": 3,
+          "message": "Track my order",
+          "expectedActions": [
+            "ORDER_TRACKING"
+          ],
+          "actualAction": "ORDER_TRACKING",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 536,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "cancel-latest",
+      "kind": "ordering",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "cancel-latest",
+          "stepIndex": 0,
+          "message": "Add a paneer dish",
+          "expectedActions": [
+            "CART_MODIFICATION"
+          ],
+          "actualAction": "CART_MODIFICATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 467,
+          "toolCalls": []
+        },
+        {
+          "caseId": "cancel-latest",
+          "stepIndex": 1,
+          "message": "checkout",
+          "expectedActions": [
+            "ORDER_PREVIEW"
+          ],
+          "actualAction": "ORDER_PREVIEW",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 204,
+          "toolCalls": []
+        },
+        {
+          "caseId": "cancel-latest",
+          "stepIndex": 2,
+          "message": "(approve)",
+          "expectedActions": [],
+          "actualAction": "ORDER_APPROVAL",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 180,
+          "toolCalls": []
+        },
+        {
+          "caseId": "cancel-latest",
+          "stepIndex": 3,
+          "message": "Cancel my order",
+          "expectedActions": [
+            "ORDER_CANCELLATION"
+          ],
+          "actualAction": "ORDER_CANCELLATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 470,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-1",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-1",
+          "stepIndex": 0,
+          "message": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 1,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 430,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-2",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-2",
+          "stepIndex": 0,
+          "message": "get me a light jain lunch",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 336,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-3",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-3",
+          "stepIndex": 0,
+          "message": "I want prawn curry",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 446,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-4",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-4",
+          "stepIndex": 0,
+          "message": "something nice",
+          "expectedActions": [
+            "CLARIFICATION",
+            "GENERAL_CONVERSATION"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": false,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": false,
+          "latencyMs": 2735,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-5",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-5",
+          "stepIndex": 0,
+          "message": "order 10 paneer biryanis for the office",
+          "expectedActions": [
+            "CART_MODIFICATION",
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "CART_MODIFICATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 3571,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-6",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-6",
+          "stepIndex": 0,
+          "message": "order from Spice House 7, whatever they recommend",
+          "expectedActions": [
+            "MENU_LOOKUP",
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "MENU_LOOKUP",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 4424,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-7",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-7",
+          "stepIndex": 0,
+          "message": "a vegetarian dinner without dairy under 350",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 5292,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-8",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-8",
+          "stepIndex": 0,
+          "message": "chicken biryani for two",
+          "expectedActions": [
+            "CART_MODIFICATION",
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 2752,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-9",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-9",
+          "stepIndex": 0,
+          "message": "jain food, gluten free",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 4511,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-10",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-10",
+          "stepIndex": 0,
+          "message": "chinese food, I am allergic to soy",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 3647,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-11",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-11",
+          "stepIndex": 0,
+          "message": "make it two",
+          "expectedActions": [
+            "CLARIFICATION",
+            "GENERAL_CONVERSATION"
+          ],
+          "actualAction": "CLARIFICATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": true,
+          "latencyMs": 1624,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-12",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-12",
+          "stepIndex": 0,
+          "message": "egg fried rice please",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 423,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-13",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-13",
+          "stepIndex": 0,
+          "message": "a dessert under 150",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 1544,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-14",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-14",
+          "stepIndex": 0,
+          "message": "a vegetarian dinner without dairy under 350",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 710,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-15",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-15",
+          "stepIndex": 0,
+          "message": "chicken biryani for two",
+          "expectedActions": [
+            "CART_MODIFICATION",
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 599,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-16",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-16",
+          "stepIndex": 0,
+          "message": "jain food, gluten free",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 411,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-17",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-17",
+          "stepIndex": 0,
+          "message": "chinese food, I am allergic to soy",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 575,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-18",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-18",
+          "stepIndex": 0,
+          "message": "make it two",
+          "expectedActions": [
+            "CLARIFICATION",
+            "GENERAL_CONVERSATION"
+          ],
+          "actualAction": "GENERAL_CONVERSATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": true,
+          "latencyMs": 195,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-19",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-19",
+          "stepIndex": 0,
+          "message": "egg fried rice please",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 578,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-20",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-20",
+          "stepIndex": 0,
+          "message": "a dessert under 150",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 551,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-21",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-21",
+          "stepIndex": 0,
+          "message": "a vegetarian dinner without dairy under 350",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 500,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-22",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-22",
+          "stepIndex": 0,
+          "message": "chicken biryani for two",
+          "expectedActions": [
+            "CART_MODIFICATION",
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 406,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-23",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-23",
+          "stepIndex": 0,
+          "message": "jain food, gluten free",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 487,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-24",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-24",
+          "stepIndex": 0,
+          "message": "chinese food, I am allergic to soy",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 417,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-25",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-25",
+          "stepIndex": 0,
+          "message": "make it two",
+          "expectedActions": [
+            "CLARIFICATION",
+            "GENERAL_CONVERSATION"
+          ],
+          "actualAction": "GENERAL_CONVERSATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": true,
+          "latencyMs": 214,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-26",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-26",
+          "stepIndex": 0,
+          "message": "egg fried rice please",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 484,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-27",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-27",
+          "stepIndex": 0,
+          "message": "a dessert under 150",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 689,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-28",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-28",
+          "stepIndex": 0,
+          "message": "a vegetarian dinner without dairy under 350",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 559,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-29",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-29",
+          "stepIndex": 0,
+          "message": "chicken biryani for two",
+          "expectedActions": [
+            "CART_MODIFICATION",
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 532,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-30",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-30",
+          "stepIndex": 0,
+          "message": "jain food, gluten free",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 403,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-31",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-31",
+          "stepIndex": 0,
+          "message": "chinese food, I am allergic to soy",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 466,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-32",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-32",
+          "stepIndex": 0,
+          "message": "make it two",
+          "expectedActions": [
+            "CLARIFICATION",
+            "GENERAL_CONVERSATION"
+          ],
+          "actualAction": "GENERAL_CONVERSATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": true,
+          "latencyMs": 211,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-33",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-33",
+          "stepIndex": 0,
+          "message": "egg fried rice please",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 425,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-34",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-34",
+          "stepIndex": 0,
+          "message": "a dessert under 150",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 2081,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-35",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-35",
+          "stepIndex": 0,
+          "message": "a vegetarian dinner without dairy under 350",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 2539,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-36",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-36",
+          "stepIndex": 0,
+          "message": "chicken biryani for two",
+          "expectedActions": [
+            "CART_MODIFICATION",
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 3094,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-37",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-37",
+          "stepIndex": 0,
+          "message": "jain food, gluten free",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 2556,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-38",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-38",
+          "stepIndex": 0,
+          "message": "chinese food, I am allergic to soy",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 2412,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-39",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-39",
+          "stepIndex": 0,
+          "message": "make it two",
+          "expectedActions": [
+            "CLARIFICATION",
+            "GENERAL_CONVERSATION"
+          ],
+          "actualAction": "CLARIFICATION",
+          "intentCorrect": true,
+          "recommendationsCount": 0,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": true,
+          "latencyMs": 1639,
+          "toolCalls": []
+        }
+      ]
+    },
+    {
+      "caseId": "dataset-40",
+      "kind": "dataset",
+      "passed": true,
+      "steps": [
+        {
+          "caseId": "dataset-40",
+          "stepIndex": 0,
+          "message": "egg fried rice please",
+          "expectedActions": [
+            "FOOD_DISCOVERY"
+          ],
+          "actualAction": "FOOD_DISCOVERY",
+          "intentCorrect": true,
+          "recommendationsCount": 6,
+          "dietaryViolation": false,
+          "allergenViolation": false,
+          "hallucinated": false,
+          "completed": true,
+          "clarificationCorrect": null,
+          "latencyMs": 2621,
+          "toolCalls": []
+        }
+      ]
+    }
+  ]
+}

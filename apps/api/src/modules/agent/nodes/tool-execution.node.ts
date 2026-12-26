@@ -2,8 +2,11 @@ import type { DynamicStructuredTool } from "@langchain/core/tools";
 import type { RunnableConfig } from "@langchain/core/runnables";
 import { getWriter } from "@langchain/langgraph";
 import { assertDishAllowedForProfile } from "../../cart/cart.service";
+import { estimateDelivery } from "../../checkout/delivery-estimator";
+import * as orderService from "../../orders/order.service";
 import { dietToDb } from "../../users/user.service";
 import type { DietInput } from "../../users/user.validation";
+import * as userService from "../../users/user.service";
 import { toolErrorMessage } from "../agent.errors";
 import type { AgentStateType } from "../agent.state";
 import {
@@ -22,6 +25,8 @@ export interface RestaurantSearchItem {
   name: string;
   city: string;
   cuisine: string;
+  lat: number;
+  lng: number;
   rating: number;
   isOpen: boolean;
   isAvailable: boolean;
@@ -39,6 +44,21 @@ export interface MenuDishItem {
   price: number;
   prepMinutes: number;
   rating: number;
+}
+
+export interface RecommendationDish {
+  dishId: string;
+  restaurantId: string;
+  dishName: string;
+  restaurantName: string;
+  price: number;
+  vegType: string;
+  jainFriendly: boolean;
+  spiceLevel: number;
+  allergens: string[];
+  prepMinutes: number;
+  rating: number;
+  available: boolean;
 }
 
 interface CartResponseFacts {
@@ -144,12 +164,192 @@ function requireTools(
   return mcpTools;
 }
 
+function menuArgs(
+  state: AgentStateType,
+  restaurantId: string,
+  dishSearch?: string,
+): Record<string, unknown> {
+  return {
+    restaurantId,
+    ...(dishSearch !== undefined ? { search: dishSearch } : {}),
+    ...(state.profileDiet === "veg" ? { vegType: "veg" as const } : {}),
+    ...(state.profileDiet === "jain" || state.intent?.jainOnly === true
+      ? { jainFriendly: true }
+      : {}),
+    ...(state.effectiveAllergens.length > 0
+      ? { excludeAllergens: state.effectiveAllergens }
+      : {}),
+  };
+}
+
+function toRecommendation(
+  dish: MenuDishItem,
+  restaurant: RestaurantSearchItem,
+): RecommendationDish {
+  return {
+    dishId: dish.id,
+    restaurantId: restaurant.id,
+    dishName: dish.name,
+    restaurantName: restaurant.name,
+    price: dish.price,
+    vegType: dish.vegType,
+    jainFriendly: dish.jainFriendly,
+    spiceLevel: dish.spiceLevel,
+    allergens: dish.allergens,
+    prepMinutes: dish.prepMinutes,
+    rating: dish.rating,
+    available: restaurant.isAvailable,
+  };
+}
+
+interface CollectResult {
+  dishes: RecommendationDish[];
+  failures: number;
+  searched: number;
+  firstError: unknown;
+}
+
 /**
- * Deterministic executor for discovery/cart/tracking intents. The
- * LLM-structured intent selects the action; this node performs the
- * MCP calls and re-checks every dish with the cart service's own
- * diet/allergen rule before adding. Prices and availability always
- * come from backend tool results.
+ * Collects compliant dishes across restaurants (menu-search server
+ * side + client-side diet/spice/price/ETA rechecks). Per-restaurant
+ * failures are counted so genuine zero results can be distinguished
+ * from tool failures by the caller.
+ */
+async function collectDishes(
+  state: AgentStateType,
+  tools: Map<string, DynamicStructuredTool>,
+  trace: ToolTraceEntry[],
+  writer: SafeWriter,
+  options: {
+    restaurants: RestaurantSearchItem[];
+    dishSearch?: string;
+    dishId?: string;
+    maxResults: number;
+  },
+): Promise<CollectResult> {
+  const intent = state.intent;
+  const collected: RecommendationDish[] = [];
+  let failures = 0;
+  let searched = 0;
+  let firstError: unknown;
+
+  for (const restaurant of options.restaurants) {
+    if (collected.length >= options.maxResults) break;
+    let menu: { items: MenuDishItem[] };
+    try {
+      menu = await tracedInvoke<{ items: MenuDishItem[] }>(
+        tools,
+        "get_menu",
+        menuArgs(state, restaurant.id, options.dishSearch),
+        trace,
+        writer,
+      );
+    } catch (err) {
+      failures += 1;
+      firstError ??= err;
+      continue;
+    }
+    searched += 1;
+    for (const dish of menu.items) {
+      if (options.dishId !== undefined && dish.id !== options.dishId) continue;
+      if (
+        intent?.jainOnly === true &&
+        !(dish.vegType === "veg" && dish.jainFriendly)
+      ) {
+        continue;
+      }
+      if (!dishAllowed(state, dish)) continue;
+      if (!spiceAllowed(intent?.spicePreference, dish.spiceLevel)) continue;
+      if (
+        intent?.maxPricePerItem !== undefined &&
+        dish.price > intent.maxPricePerItem
+      ) {
+        continue;
+      }
+      if (
+        intent?.etaMinutes !== undefined &&
+        state.profileLatitude !== null &&
+        state.profileLongitude !== null
+      ) {
+        const estimate = estimateDelivery({
+          restaurantLat: restaurant.lat,
+          restaurantLng: restaurant.lng,
+          deliveryLat: state.profileLatitude,
+          deliveryLng: state.profileLongitude,
+          prepMinutes: dish.prepMinutes,
+        });
+        if (estimate.totalMinutes > intent.etaMinutes) continue;
+      }
+      collected.push(toRecommendation(dish, restaurant));
+      if (collected.length >= options.maxResults) break;
+    }
+  }
+  return { dishes: collected, failures, searched, firstError };
+}
+
+async function searchPool(
+  state: AgentStateType,
+  tools: Map<string, DynamicStructuredTool>,
+  trace: ToolTraceEntry[],
+  writer: SafeWriter,
+  args: Record<string, unknown>,
+): Promise<RestaurantSearchItem[]> {
+  const result = await tracedInvoke<{ items: RestaurantSearchItem[] }>(
+    tools,
+    "search_restaurants",
+    { limit: 100, ...args },
+    trace,
+    writer,
+  );
+  return result.items.filter((r) => r.isAvailable);
+}
+
+/**
+ * City-filtered pool with fallback: an unknown/aliased city must
+ * never silently eliminate all results. When the city-filtered pool
+ * is empty, retry without the city constraint and flag it so the
+ * response can be transparent about broadening.
+ */
+async function searchPoolWithCityFallback(
+  state: AgentStateType,
+  tools: Map<string, DynamicStructuredTool>,
+  trace: ToolTraceEntry[],
+  writer: SafeWriter,
+  args: Record<string, unknown>,
+): Promise<{ pool: RestaurantSearchItem[]; cityFallback: boolean }> {
+  const pool = await searchPool(state, tools, trace, writer, args);
+  if (pool.length === 0 && state.effectiveCity !== null && "city" in args) {
+    const retryArgs = { ...args };
+    delete retryArgs["city"];
+    const retry = await searchPool(state, tools, trace, writer, retryArgs);
+    return { pool: retry, cityFallback: true };
+  }
+  return { pool, cityFallback: false };
+}
+
+function stubRestaurant(
+  state: AgentStateType,
+  id: string,
+): RestaurantSearchItem {
+  return {
+    id,
+    name: state.cartSnapshot?.restaurantName ?? id,
+    city: state.effectiveCity ?? "",
+    cuisine: "",
+    lat: 0,
+    lng: 0,
+    rating: 0,
+    isOpen: true,
+    isAvailable: true,
+    priceBand: 2,
+  };
+}
+
+/**
+ * Deterministic executor for discovery/cart/tracking/preference
+ * intents. Discovery returns structured recommendations via a
+ * `recommendations` stream event (real catalogue records) instead
+ * of relying on the assistant text mentioning dish names.
  */
 export async function toolExecutionNode(
   state: AgentStateType,
@@ -180,42 +380,78 @@ export async function toolExecutionNode(
 
   try {
     switch (intent.action) {
-      case "search_restaurants": {
-        const restaurants = await tracedInvoke<{
-          items: RestaurantSearchItem[];
-        }>(
-          tools,
-          "search_restaurants",
-          {
-            ...(state.effectiveCity !== null
-              ? { city: state.effectiveCity }
-              : {}),
-            ...(intent.cuisine !== undefined
-              ? { cuisine: intent.cuisine }
-              : {}),
-            ...(intent.restaurantName !== undefined
-              ? { query: intent.restaurantName }
-              : {}),
-          },
-          trace,
-          writer,
-        );
-        const open = restaurants.items.filter((r) => r.isAvailable);
+      case "GENERAL_CONVERSATION":
+      case "ASSISTANT_IDENTITY":
+      case "CLARIFICATION":
+        return { turnOutcome: "general", toolTrace: trace };
+
+      case "PREFERENCE_UPDATE": {
+        const changed: string[] = [];
+        const payload: Parameters<typeof userService.updateMe>[1] = {};
+        if (intent.diet) {
+          payload.diet = intent.diet;
+          changed.push("diet");
+        }
+        if (intent.city) {
+          payload.city = intent.city;
+          changed.push("city");
+        }
+        if (intent.budget !== undefined) {
+          payload.defaultBudget = intent.budget;
+          changed.push("budget");
+        }
+        if ((intent.allergensToAvoid?.length ?? 0) > 0) {
+          payload.allergens = state.effectiveAllergens;
+          changed.push("allergens");
+        }
+        if (changed.length === 0) {
+          return { turnOutcome: "general", toolTrace: trace };
+        }
+        await userService.updateMe(state.userId, payload);
         return {
-          turnOutcome: open.length > 0 ? "restaurants_found" : "no_match",
-          turnFacts: {
-            restaurants: open.slice(0, 5).map((r) => ({
-              id: r.id,
-              name: r.name,
-              cuisine: r.cuisine,
-              rating: r.rating,
-            })),
-          },
+          turnOutcome: "preference_updated",
+          turnFacts: { changedFields: changed },
           toolTrace: trace,
         };
       }
 
-      case "view_cart": {
+      case "RESTAURANT_DISCOVERY": {
+        const args: Record<string, unknown> = {};
+        if (state.effectiveCity !== null) args["city"] = state.effectiveCity;
+        if (intent.cuisine !== undefined) args["cuisine"] = intent.cuisine;
+        if (intent.restaurantName !== undefined) {
+          args["query"] = intent.restaurantName;
+        }
+        const open = await searchPool(state, tools, trace, writer, args);
+        const restaurants = open.slice(0, 10).map((r) => ({
+          restaurantId: r.id,
+          restaurantName: r.name,
+          city: r.city,
+          cuisine: r.cuisine,
+          rating: r.rating,
+          isAvailable: r.isAvailable,
+          priceBand: r.priceBand,
+        }));
+        if (restaurants.length > 0) {
+          writer?.({ type: "recommendations", restaurants });
+        }
+        return {
+          turnOutcome:
+            restaurants.length > 0 ? "restaurants_found" : "no_results",
+          turnFacts: { restaurants },
+          toolTrace: trace,
+        };
+      }
+
+      case "MENU_LOOKUP": {
+        return await executeMenuLookup(state, tools, trace, writer);
+      }
+
+      case "FOOD_DISCOVERY": {
+        return await executeDiscovery(state, tools, trace, writer);
+      }
+
+      case "CART_VIEW": {
         const cart = await tracedInvoke<CartResponseFacts>(
           tools,
           "view_cart",
@@ -234,15 +470,17 @@ export async function toolExecutionNode(
         };
       }
 
-      case "track_order": {
-        const orderId = intent.orderId ?? state.lastOrderId;
+      case "CART_MODIFICATION": {
+        return await executeCartModification(state, tools, trace, writer);
+      }
+
+      case "ORDER_TRACKING": {
+        const orderId =
+          intent.orderId ??
+          state.lastOrderId ??
+          (await latestOrderId(state.userId));
         if (!orderId) {
-          return {
-            pendingClarification:
-              "Which order do you mean? I don't have a recent order in this conversation — paste the order ID and I'll track it.",
-            turnOutcome: "clarification",
-            toolTrace: trace,
-          };
+          return { turnOutcome: "no_orders", toolTrace: trace };
         }
         const tracked = await tracedInvoke<{
           orderId: string;
@@ -253,6 +491,7 @@ export async function toolExecutionNode(
           cancellable: boolean;
         }>(tools, "track_order", { orderId }, trace, writer);
         return {
+          lastOrderId: tracked.orderId,
           turnOutcome: "order_tracked",
           turnFacts: {
             orderId: tracked.orderId,
@@ -266,15 +505,21 @@ export async function toolExecutionNode(
         };
       }
 
-      case "cancel_order": {
-        const orderId = intent.orderId ?? state.lastOrderId;
-        if (!orderId) {
+      case "ORDER_CANCELLATION": {
+        const orderId =
+          intent.orderId ??
+          state.lastOrderId ??
+          (await latestActiveOrderId(state, trace));
+        if (orderId === "ambiguous") {
           return {
             pendingClarification:
-              "Which order should I cancel? I don't have a recent order in this conversation — paste the order ID.",
+              "You have more than one active order. Which order ID should I cancel?",
             turnOutcome: "clarification",
             toolTrace: trace,
           };
+        }
+        if (!orderId) {
+          return { turnOutcome: "no_orders", toolTrace: trace };
         }
         const cancelled = await tracedInvoke<{ id: string; status: string }>(
           tools,
@@ -284,6 +529,7 @@ export async function toolExecutionNode(
           writer,
         );
         return {
+          lastOrderId: cancelled.id,
           turnOutcome:
             cancelled.status === "CANCELLED"
               ? "order_cancelled"
@@ -293,20 +539,13 @@ export async function toolExecutionNode(
         };
       }
 
-      case "find_dish":
-      case "add_to_cart":
-      case "chat": {
-        return await executeDishFlow(state, tools, trace, writer);
-      }
-
-      case "checkout": {
-        // Routed to checkout-preview by the graph; defensive fallback.
+      case "ORDER_PREVIEW":
+      case "ORDER_APPROVAL":
         return {
-          turnOutcome: "error",
           errorMessage: 'Please say "checkout" when your cart is ready.',
+          turnOutcome: "error",
           toolTrace: trace,
         };
-      }
     }
   } catch (err) {
     return {
@@ -317,7 +556,247 @@ export async function toolExecutionNode(
   }
 }
 
-async function executeDishFlow(
+async function latestOrderId(userId: string): Promise<string | null> {
+  const list = await orderService.listOrders(userId, { limit: 1 });
+  return list.items[0]?.id ?? null;
+}
+
+async function latestActiveOrderId(
+  state: AgentStateType,
+  _trace: ToolTraceEntry[],
+): Promise<string | null | "ambiguous"> {
+  const list = await orderService.listOrders(state.userId, { limit: 5 });
+  const active = list.items.filter(
+    (o) => o.status === "PLACED" || o.status === "ACCEPTED",
+  );
+  if (active.length === 0) return null;
+  if (active.length > 1) return "ambiguous";
+  return active[0]?.id ?? null;
+}
+
+async function executeDiscovery(
+  state: AgentStateType,
+  tools: Map<string, DynamicStructuredTool>,
+  trace: ToolTraceEntry[],
+  writer: SafeWriter,
+): Promise<Partial<AgentStateType>> {
+  const intent = state.intent!;
+  const poolArgs: Record<string, unknown> = {};
+  if (state.effectiveCity !== null) poolArgs["city"] = state.effectiveCity;
+  if (intent.cuisine !== undefined) poolArgs["cuisine"] = intent.cuisine;
+  const { pool, cityFallback } = await searchPoolWithCityFallback(
+    state,
+    tools,
+    trace,
+    writer,
+    poolArgs,
+  );
+  if (process.env["AGENT_DEBUG"] === "1") {
+    console.log(
+      "[debug-discovery]",
+      JSON.stringify({
+        poolArgs,
+        poolSize: pool.length,
+        effectiveCity: state.effectiveCity,
+        profileDiet: state.profileDiet,
+        effectiveAllergens: state.effectiveAllergens,
+        intent,
+      }),
+    );
+  }
+
+  const phases: (string | undefined)[] =
+    intent.dishSearch !== undefined
+      ? [intent.dishSearch, undefined]
+      : [undefined];
+
+  let failures = 0;
+  let searched = 0;
+  let firstError: unknown;
+  let collected: RecommendationDish[] = [];
+  let broadened = cityFallback;
+  for (let phaseIndex = 0; phaseIndex < phases.length; phaseIndex += 1) {
+    const result = await collectDishes(state, tools, trace, writer, {
+      restaurants: pool,
+      dishSearch: phases[phaseIndex],
+      maxResults: 6,
+    });
+    failures += result.failures;
+    searched += result.searched;
+    firstError ??= result.firstError;
+    if (process.env["AGENT_DEBUG"] === "1") {
+      console.log(
+        "[debug-phase]",
+        JSON.stringify({
+          phase: phases[phaseIndex] ?? null,
+          found: result.dishes.length,
+          failures: result.failures,
+          searched: result.searched,
+          firstError:
+            result.firstError instanceof Error
+              ? result.firstError.message.slice(0, 300)
+              : String(result.firstError ?? ""),
+        }),
+      );
+    }
+    if (result.dishes.length > 0) {
+      collected = result.dishes;
+      broadened = broadened || phaseIndex > 0;
+      break;
+    }
+  }
+
+  // Cuisine-restricted pools can be dry even when the city has
+  // compliant alternatives — broaden to the whole city before
+  // declaring no results.
+  if (collected.length === 0 && intent.cuisine !== undefined) {
+    const cityPool = await searchPool(state, tools, trace, writer, {
+      ...(state.effectiveCity !== null ? { city: state.effectiveCity } : {}),
+    });
+    const widened = await collectDishes(state, tools, trace, writer, {
+      restaurants: cityPool,
+      maxResults: 6,
+    });
+    failures += widened.failures;
+    searched += widened.searched;
+    firstError ??= widened.firstError;
+    if (widened.dishes.length > 0) {
+      collected = widened.dishes;
+      broadened = true;
+    }
+  }
+
+  if (collected.length === 0) {
+    if (failures > 0 && searched === 0) {
+      // Every menu lookup failed: surface the real backend error
+      // instead of a misleading "no results".
+      throw firstError instanceof Error
+        ? firstError
+        : new Error("menu_lookup_failed");
+    }
+    return {
+      turnOutcome: "no_results",
+      turnFacts: {
+        query: intent.dishSearch ?? "matching dishes",
+        searchedRestaurants: searched,
+      },
+      toolTrace: trace,
+    };
+  }
+
+  writer?.({ type: "recommendations", dishes: collected });
+  return {
+    lastRecommendedDishIds: collected.map((d) => d.dishId),
+    turnOutcome: "dishes_found",
+    turnFacts: {
+      query: intent.dishSearch ?? null,
+      alternatives: broadened,
+      cityFallback,
+      count: collected.length,
+      restaurantCount: new Set(collected.map((d) => d.restaurantId)).size,
+      maxPricePerItem: intent.maxPricePerItem ?? null,
+      highlight: collected[0]
+        ? {
+            dishName: collected[0].dishName,
+            restaurantName: collected[0].restaurantName,
+            price: collected[0].price,
+            rating: collected[0].rating,
+          }
+        : null,
+      dishes: collected.map((d) => ({
+        dishId: d.dishId,
+        dishName: d.dishName,
+        restaurantName: d.restaurantName,
+        price: d.price,
+        rating: d.rating,
+      })),
+    },
+    toolTrace: trace,
+  };
+}
+
+async function executeMenuLookup(
+  state: AgentStateType,
+  tools: Map<string, DynamicStructuredTool>,
+  trace: ToolTraceEntry[],
+  writer: SafeWriter,
+): Promise<Partial<AgentStateType>> {
+  const intent = state.intent!;
+  let restaurant: RestaurantSearchItem | null = null;
+
+  const targetId =
+    intent.restaurantId ??
+    state.selectedRestaurantId ??
+    state.cartSnapshot?.restaurantId ??
+    null;
+
+  if (targetId) {
+    restaurant =
+      targetId === state.cartSnapshot?.restaurantId
+        ? stubRestaurant(state, targetId)
+        : { ...stubRestaurant(state, targetId), name: targetId };
+    // Prefer real facts when the restaurant is in the city's pool.
+    const pool = await searchPool(state, tools, trace, writer, {
+      ...(state.effectiveCity !== null ? { city: state.effectiveCity } : {}),
+    }).catch(() => [] as RestaurantSearchItem[]);
+    const found = pool.find((r) => r.id === targetId);
+    if (found) restaurant = found;
+  } else if (intent.restaurantName !== undefined) {
+    const { pool } = await searchPoolWithCityFallback(
+      state,
+      tools,
+      trace,
+      writer,
+      {
+        query: intent.restaurantName,
+        ...(state.effectiveCity !== null ? { city: state.effectiveCity } : {}),
+      },
+    );
+    restaurant =
+      pool.find(
+        (r) => r.name.toLowerCase() === intent.restaurantName!.toLowerCase(),
+      ) ??
+      pool[0] ??
+      null;
+  }
+
+  if (!restaurant) {
+    return {
+      pendingClarification:
+        "Which restaurant's menu would you like to see? Name one and I'll open it.",
+      turnOutcome: "clarification",
+      toolTrace: trace,
+    };
+  }
+
+  const menu = await tracedInvoke<{ items: MenuDishItem[] }>(
+    tools,
+    "get_menu",
+    menuArgs(state, restaurant.id, intent.dishSearch),
+    trace,
+    writer,
+  );
+  const dishes = menu.items
+    .filter((dish) => dishAllowed(state, dish))
+    .map((dish) => toRecommendation(dish, restaurant!));
+
+  if (dishes.length > 0) {
+    writer?.({ type: "recommendations", dishes });
+  }
+  return {
+    selectedRestaurantId: restaurant.id,
+    lastRecommendedDishIds: dishes.map((d) => d.dishId),
+    turnOutcome: dishes.length > 0 ? "menu_found" : "no_results",
+    turnFacts: {
+      restaurantName: restaurant.name,
+      count: dishes.length,
+      query: intent.dishSearch ?? "menu dishes",
+    },
+    toolTrace: trace,
+  };
+}
+
+async function executeCartModification(
   state: AgentStateType,
   tools: Map<string, DynamicStructuredTool>,
   trace: ToolTraceEntry[],
@@ -325,8 +804,14 @@ async function executeDishFlow(
 ): Promise<Partial<AgentStateType>> {
   const intent = state.intent!;
 
-  // Fresh cart first: quantity referents ("make it three") and
-  // restaurant consistency need current backend state, not memory.
+  if (intent.cartOperation === "remove" || intent.cartOperation === "clear") {
+    return {
+      turnOutcome: "unsupported_cart_action",
+      turnFacts: { operation: intent.cartOperation },
+      toolTrace: trace,
+    };
+  }
+
   const cartBefore = await tracedInvoke<CartResponseFacts>(
     tools,
     "view_cart",
@@ -336,105 +821,118 @@ async function executeDishFlow(
   );
   const cartSnapshotBefore = toCartSnapshot(cartBefore);
 
-  const searchArgs: Record<string, unknown> = {};
-  if (state.effectiveCity !== null) searchArgs["city"] = state.effectiveCity;
-  if (intent.cuisine !== undefined) searchArgs["cuisine"] = intent.cuisine;
-  if (intent.restaurantName !== undefined) {
-    searchArgs["query"] = intent.restaurantName;
-  }
-  const search = await tracedInvoke<{ items: RestaurantSearchItem[] }>(
-    tools,
-    "search_restaurants",
-    searchArgs,
-    trace,
-    writer,
-  );
-  const openRestaurants = search.items.filter((r) => r.isAvailable);
+  // Resolve target dish: ordinal → explicit id → selected/cart dish →
+  // discovery search.
+  let resolved: RecommendationDish | null = null;
+  const ordinalId =
+    intent.ordinal !== undefined
+      ? state.lastRecommendedDishIds[intent.ordinal - 1]
+      : undefined;
+  const directId = ordinalId ?? intent.dishId;
 
-  const orderedCandidates: RestaurantSearchItem[] = [];
-  const preferredId = intent.restaurantId ?? state.selectedRestaurantId;
-  if (preferredId) {
-    const preferred = openRestaurants.find((r) => r.id === preferredId);
-    if (preferred) {
-      orderedCandidates.push(preferred);
-    } else if (cartSnapshotBefore.restaurantId === preferredId) {
-      orderedCandidates.push({
-        id: preferredId,
-        name: cartSnapshotBefore.restaurantName ?? preferredId,
-        city: state.effectiveCity ?? "",
-        cuisine: "",
-        rating: 0,
-        isOpen: true,
-        isAvailable: true,
-        priceBand: 2,
-      });
-    }
-  }
-  for (const restaurant of openRestaurants) {
-    if (!orderedCandidates.some((r) => r.id === restaurant.id)) {
-      orderedCandidates.push(restaurant);
-    }
-  }
-
-  const vegTypeFilter =
-    state.profileDiet === "veg" ? ("veg" as const) : undefined;
-  const jainFilter = state.profileDiet === "jain" ? true : undefined;
-
-  let picked: { dish: MenuDishItem; restaurant: RestaurantSearchItem } | null =
-    null;
-  for (const restaurant of orderedCandidates) {
-    let menu: { items: MenuDishItem[] };
-    try {
-      menu = await tracedInvoke<{ items: MenuDishItem[] }>(
+  if (directId !== undefined) {
+    const knownRestaurantIds = [
+      ...new Set(
+        [
+          intent.restaurantId,
+          state.selectedRestaurantId,
+          cartSnapshotBefore.restaurantId,
+        ].filter((v): v is string => typeof v === "string"),
+      ),
+    ];
+    for (const restaurantId of knownRestaurantIds) {
+      const menu = await tracedInvoke<{ items: MenuDishItem[] }>(
         tools,
         "get_menu",
-        {
-          restaurantId: restaurant.id,
-          ...(intent.dishSearch !== undefined
-            ? { search: intent.dishSearch }
-            : {}),
-          ...(vegTypeFilter !== undefined ? { vegType: vegTypeFilter } : {}),
-          ...(jainFilter !== undefined ? { jainFriendly: jainFilter } : {}),
-          ...(state.effectiveAllergens.length > 0
-            ? { excludeAllergens: state.effectiveAllergens }
-            : {}),
-        },
+        menuArgs(state, restaurantId, undefined),
         trace,
         writer,
-      );
-    } catch {
-      continue;
-    }
-    for (const dish of menu.items) {
-      if (intent.dishId !== undefined && dish.id !== intent.dishId) continue;
-      if (!dishAllowed(state, dish)) continue;
-      if (!spiceAllowed(intent.spicePreference, dish.spiceLevel)) continue;
-      if (
-        intent.maxPricePerItem !== undefined &&
-        dish.price > intent.maxPricePerItem
-      ) {
-        continue;
+      ).catch(() => null);
+      const dish = menu?.items.find((d) => d.id === directId);
+      if (dish && dishAllowed(state, dish)) {
+        resolved = toRecommendation(dish, stubRestaurant(state, restaurantId));
+        break;
       }
-      picked = { dish, restaurant };
-      break;
     }
-    if (picked) break;
+    if (!resolved) {
+      const pool = await searchPool(state, tools, trace, writer, {
+        ...(state.effectiveCity !== null ? { city: state.effectiveCity } : {}),
+        ...(intent.cuisine !== undefined ? { cuisine: intent.cuisine } : {}),
+      });
+      const collected = await collectDishes(state, tools, trace, writer, {
+        restaurants: pool,
+        dishId: directId,
+        maxResults: 1,
+      });
+      resolved = collected.dishes[0] ?? null;
+    }
+  } else if (
+    intent.dishSearch === undefined &&
+    state.selectedDishIds.length > 0
+  ) {
+    const dishId = state.selectedDishIds[0]!;
+    const inCart = cartSnapshotBefore.items.find((i) => i.dishId === dishId);
+    if (inCart) {
+      resolved = {
+        dishId,
+        restaurantId: cartSnapshotBefore.restaurantId ?? "",
+        dishName: inCart.dishName,
+        restaurantName: cartSnapshotBefore.restaurantName ?? "",
+        price: inCart.unitPrice,
+        vegType: "veg",
+        jainFriendly: false,
+        spiceLevel: 0,
+        allergens: [],
+        prepMinutes: 0,
+        rating: 0,
+        available: true,
+      };
+    }
   }
 
-  if (!picked) {
+  if (!resolved && intent.dishSearch !== undefined) {
+    const poolArgs: Record<string, unknown> = {};
+    if (state.effectiveCity !== null) poolArgs["city"] = state.effectiveCity;
+    if (intent.cuisine !== undefined) poolArgs["cuisine"] = intent.cuisine;
+    if (intent.restaurantName !== undefined) {
+      poolArgs["query"] = intent.restaurantName;
+    }
+    const { pool } = await searchPoolWithCityFallback(
+      state,
+      tools,
+      trace,
+      writer,
+      poolArgs,
+    );
+    const phases: (string | undefined)[] = [intent.dishSearch, undefined];
+    for (const phase of phases) {
+      const collected = await collectDishes(state, tools, trace, writer, {
+        restaurants: pool,
+        dishSearch: phase,
+        maxResults: 1,
+      });
+      if (collected.dishes.length > 0) {
+        resolved = collected.dishes[0] ?? null;
+        break;
+      }
+    }
+  }
+
+  if (!resolved) {
     return {
       cartSnapshot: cartSnapshotBefore,
-      pendingClarification:
-        "I couldn't find a dish that matches your diet, allergens and preferences in open restaurants right now. Try a different dish or cuisine?",
-      turnOutcome: "no_match",
+      turnOutcome: "no_results",
+      turnFacts: {
+        query: intent.dishSearch ?? "matching dishes",
+      },
       toolTrace: trace,
     };
   }
 
-  const { dish, restaurant } = picked;
   const desiredQuantity = intent.quantity ?? 1;
   const currentQuantity =
-    cartSnapshotBefore.items.find((i) => i.dishId === dish.id)?.quantity ?? 0;
+    cartSnapshotBefore.items.find((i) => i.dishId === resolved!.dishId)
+      ?.quantity ?? 0;
   const quantityToAdd =
     intent.quantityMode === "total"
       ? desiredQuantity - currentQuantity
@@ -443,10 +941,10 @@ async function executeDishFlow(
   if (quantityToAdd <= 0) {
     return {
       cartSnapshot: cartSnapshotBefore,
-      selectedRestaurantId: restaurant.id,
+      selectedRestaurantId: resolved.restaurantId,
       turnOutcome: "already_in_cart",
       turnFacts: {
-        dishName: dish.name,
+        dishName: resolved.dishName,
         quantity: currentQuantity,
         cartSubtotal: cartSnapshotBefore.subtotal,
       },
@@ -457,7 +955,7 @@ async function executeDishFlow(
   const cartAfter = await tracedInvoke<CartResponseFacts>(
     tools,
     "add_to_cart",
-    { dishId: dish.id, quantity: quantityToAdd },
+    { dishId: resolved.dishId, quantity: quantityToAdd },
     trace,
     writer,
   );
@@ -465,17 +963,17 @@ async function executeDishFlow(
 
   return {
     cartSnapshot: snapshot,
-    selectedRestaurantId: restaurant.id,
+    selectedRestaurantId: resolved.restaurantId,
     selectedDishIds: snapshot.items.map((i) => i.dishId),
     turnOutcome: "dish_added",
     turnFacts: {
-      dishId: dish.id,
-      dishName: dish.name,
-      dishPrice: dish.price,
-      spiceLevel: dish.spiceLevel,
+      dishId: resolved.dishId,
+      dishName: resolved.dishName,
+      dishPrice: resolved.price,
+      spiceLevel: resolved.spiceLevel,
       quantityAdded: quantityToAdd,
-      restaurantId: restaurant.id,
-      restaurantName: restaurant.name,
+      restaurantId: resolved.restaurantId,
+      restaurantName: resolved.restaurantName,
       cartSubtotal: snapshot.subtotal,
       cartTotalItemCount: snapshot.totalItemCount,
     },

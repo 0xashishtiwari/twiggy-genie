@@ -9,7 +9,8 @@ const STEPS = [
     index: "01",
     title: "Tell us what you crave.",
     copy: "A dish, a cuisine, a budget, an ETA or just a mood. Put your diet, allergens and constraints in the same sentence. Genie handles the searching, and asks a question when something is unclear instead of guessing.",
-    example: "“Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian.”",
+    example:
+      "“Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian.”",
     image:
       "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=1400&q=80",
     alt: "Friends cooking together in a warm kitchen",
@@ -45,8 +46,8 @@ export function HowItWorks() {
             </h2>
             <p className="max-w-[360px] text-[16px] leading-relaxed text-neutral-600">
               One request, from a single sentence to a confirmed order. You
-              talk, Genie works through MCP tools, and the backend enforces
-              your rules.
+              talk, Genie works through MCP tools, and the backend enforces your
+              rules.
             </p>
           </div>
         </Reveal>
@@ -60,7 +61,9 @@ export function HowItWorks() {
                   i === STEPS.length - 1 && "border-b",
                 )}
               >
-                <div className={cn("lg:col-span-5", i % 2 === 1 && "lg:order-2")}>
+                <div
+                  className={cn("lg:col-span-5", i % 2 === 1 && "lg:order-2")}
+                >
                   <div className="flex items-center justify-between gap-4">
                     <p className="font-mono text-[13px] tracking-[0.2em] text-neutral-400">
                       {step.index}
@@ -84,7 +87,9 @@ export function HowItWorks() {
                   </p>
                 </div>
 
-                <div className={cn("lg:col-span-7", i % 2 === 1 && "lg:order-1")}>
+                <div
+                  className={cn("lg:col-span-7", i % 2 === 1 && "lg:order-1")}
+                >
                   <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[28px] bg-neutral-200">
                     <StepImage src={step.image} alt={step.alt} />
                   </div>

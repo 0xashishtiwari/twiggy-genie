@@ -21,9 +21,9 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppProvider>
-        <AuthProvider>{children}</AuthProvider>
-      </AppProvider>
+      <AuthProvider>
+        <AppProvider>{children}</AppProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
