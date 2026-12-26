@@ -108,7 +108,7 @@ export function MessageBubble({
                 <span className="ml-1.5 inline-block h-4 w-[3px] translate-y-0.5 animate-pulse rounded-full bg-forest align-baseline" />
               ) : null}
             </p>
-          ) : message.isStreaming ? (
+          ) : message.isStreaming && !message.toolSteps?.length ? (
             <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-4 py-3">
               <span className="text-[12.5px] font-medium text-muted-foreground">
                 Genie is thinking

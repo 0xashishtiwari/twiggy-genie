@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, Loader2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ToolStep } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -13,11 +13,9 @@ function formatDuration(ms: number): string {
 }
 
 /**
- * Readable tool-call trace. While a turn is streaming it stays open
- * and updates live (step, outcome detail, per-step duration, overall
- * progress); when the turn finishes it collapses to a one-line
- * summary that can be reopened. Completed traces restored from
- * storage start collapsed.
+ * Readable tool-call trace. Collapsed by default: the header pill
+ * shows the live step (or the completed summary) with progress, and
+ * expanding reveals each step with its outcome detail and duration.
  */
 export function ToolActivity({ steps }: { steps: ToolStep[] }) {
   const doneCount = steps.filter(
@@ -25,15 +23,9 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
   ).length;
   const allDone = steps.length > 0 && doneCount === steps.length;
   const hasActive = steps.some((s) => s.status === "active");
-  const [open, setOpen] = useState<boolean>(() =>
-    steps.some((s) => s.status === "active" || s.status === "pending"),
-  );
-
-  // Collapse once the turn completes; manual reopening afterwards is
-  // respected because this only fires on the transition to allDone.
-  useEffect(() => {
-    if (allDone) setOpen(false);
-  }, [allDone]);
+  // Collapsed by default: the header pill already shows the live
+  // step, so auto-opening only repeated the same label in the list.
+  const [open, setOpen] = useState(false);
 
   if (steps.length === 0) return null;
 
@@ -88,6 +80,8 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
               {" · "}
               {summary}
             </>
+          ) : open ? (
+            "Working"
           ) : (
             summary
           )}
