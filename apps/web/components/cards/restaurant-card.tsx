@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Check, Clock, MapPin, Star, Store } from "lucide-react";
+import { ArrowUpRight, Check, Clock, MapPin, Star } from "lucide-react";
 import type { Restaurant } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -27,11 +27,11 @@ export function RestaurantCard({
       onClick={() => onSelect?.(restaurant)}
       aria-pressed={isSelected}
       className={cn(
-        "group relative flex w-full cursor-pointer items-center gap-4 rounded-[22px] border bg-cream p-3.5 text-left shadow-soft transition-all duration-200 hover:-translate-y-px hover:shadow-lift",
+        "group relative flex w-full cursor-pointer items-center gap-4 rounded-[24px] border bg-card-dark p-3.5 text-left shadow-[0_10px_30px_rgba(0,0,0,0.35)] transition-all duration-200 hover:-translate-y-px hover:border-pop/40",
         isSelected
-          ? "border-accent/60 ring-4 ring-accent/10"
-          : "border-border hover:border-accent/35",
-        !restaurant.isOpen && "opacity-80",
+          ? "border-pop/60 ring-4 ring-pop/[0.12]"
+          : "border-white/[0.08]",
+        !restaurant.isOpen && "opacity-75",
       )}
     >
       <div className="card-texture relative size-[76px] shrink-0 overflow-hidden rounded-[18px]">
@@ -47,44 +47,46 @@ export function RestaurantCard({
             )}
           />
         ) : (
-          <span className="absolute inset-0 flex items-center justify-center text-accent/50">
-            <Store className="size-7" aria-hidden />
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="font-serif text-[26px] font-semibold italic text-pop/70" aria-hidden>
+              {restaurant.name.charAt(0)}
+            </span>
           </span>
         )}
       </div>
 
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center gap-2">
-          <h4 className="truncate text-[15.5px] font-semibold tracking-tight text-foreground">
+          <h4 className="truncate text-[15.5px] font-semibold tracking-tight text-white">
             {restaurant.name}
           </h4>
           <span
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold",
+              "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold",
               restaurant.isOpen
-                ? "bg-accent-soft text-accent-dark"
-                : "bg-muted text-muted-foreground",
+                ? "bg-pop/15 text-pop"
+                : "bg-white/[0.08] text-white/45",
             )}
           >
             <span
               className={cn(
                 "size-1.5 rounded-full",
-                restaurant.isOpen ? "bg-accent" : "bg-muted-foreground/60",
+                restaurant.isOpen ? "bg-pop" : "bg-white/40",
               )}
               aria-hidden
             />
             {restaurant.isOpen ? "Open now" : "Closed"}
           </span>
         </div>
-        <p className="truncate text-[13px] text-muted-foreground">
+        <p className="truncate text-[13px] text-white/45">
           {restaurant.cuisines.join(" · ")}
         </p>
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-0.5 pt-0.5 text-[12px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-            <Star className="size-3.5 fill-spice text-spice" aria-hidden />
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-0.5 pt-0.5 text-[12px] text-white/45">
+          <span className="inline-flex items-center gap-1 font-bold text-white">
+            <Star className="size-3.5 fill-amber-300 text-amber-300" aria-hidden />
             {restaurant.rating}
             {restaurant.ratingCount !== undefined ? (
-              <span className="font-normal text-muted-foreground">
+              <span className="font-normal text-white/40">
                 ({restaurant.ratingCount.toLocaleString("en-IN")})
               </span>
             ) : null}
@@ -103,12 +105,12 @@ export function RestaurantCard({
       </div>
 
       {isSelected ? (
-        <span className="flex shrink-0 items-center gap-1.5 self-start rounded-full bg-forest px-2.5 py-1 text-[11px] font-semibold text-white shadow-soft sm:self-center">
+        <span className="flex shrink-0 items-center gap-1.5 self-start rounded-full bg-pop px-2.5 py-1 text-[11px] font-bold text-pop-ink shadow-[0_4px_14px_rgba(183,240,74,0.3)] sm:self-center">
           <Check className="size-3" aria-hidden />
           <span className="hidden sm:inline">Selected</span>
         </span>
       ) : (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground transition-all duration-200 group-hover:border-forest group-hover:bg-forest group-hover:text-white">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/12 text-white/55 transition-all duration-200 group-hover:border-pop group-hover:bg-pop group-hover:text-pop-ink">
           <ArrowUpRight className="size-4" aria-hidden />
         </span>
       )}

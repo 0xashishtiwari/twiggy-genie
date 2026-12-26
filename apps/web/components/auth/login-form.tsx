@@ -44,7 +44,7 @@ export function LoginForm() {
   }, [auth.status, next, router]);
 
   if (auth.status === "loading" || auth.status === "authenticated") {
-    return <AuthLoadingScreen label={auth.status === "authenticated" ? "Taking you to Genie" : "Checking your session"} />;
+    return <AuthLoadingScreen label={auth.status === "authenticated" ? "Taking you to Genie" : "Welcome back"} />;
   }
 
   const onSubmit = handleSubmit(async (values) => {

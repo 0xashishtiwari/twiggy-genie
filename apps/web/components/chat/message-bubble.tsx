@@ -54,10 +54,10 @@ export function MessageBubble({
     return (
       <motion.div {...rise} className="flex justify-end">
         <div className="max-w-[85%] sm:max-w-[72%]">
-          <div className="rounded-[24px] rounded-br-lg bg-forest px-4.5 py-3 text-[15px] leading-relaxed text-white shadow-[0_6px_18px_rgba(38,53,43,0.25)]">
+          <div className="rounded-[24px] rounded-br-lg bg-pop px-4.5 py-3 text-[15px] font-medium leading-relaxed text-pop-ink shadow-[0_8px_24px_rgba(183,240,74,0.25)]">
             {message.content}
           </div>
-          <p className="pt-1.5 text-right text-[11px] tabular-nums text-muted-foreground/80">
+          <p className="pt-1.5 text-right text-[11px] tabular-nums text-white/35">
             {formatTime(message.createdAt)}
           </p>
         </div>
@@ -72,7 +72,7 @@ export function MessageBubble({
   return (
     <motion.div {...rise} className="flex gap-3 sm:gap-3.5">
       <div
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-forest to-accent text-white shadow-[0_4px_12px_rgba(38,53,43,0.3)] ring-2 ring-cream sm:size-10"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-pop text-pop-ink shadow-[0_4px_16px_rgba(183,240,74,0.35)] ring-2 ring-white/10 sm:size-10"
         aria-hidden
       >
         <Sparkles className="size-4" />
@@ -80,14 +80,14 @@ export function MessageBubble({
 
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-2 pb-1.5">
-          <span className="text-[13px] font-bold tracking-tight text-foreground">
+          <span className="text-[13px] font-extrabold tracking-tight text-white">
             Genie
           </span>
-          <span className="text-[11px] tabular-nums text-muted-foreground/80">
+          <span className="text-[11px] tabular-nums text-white/35">
             {formatTime(message.createdAt)}
           </span>
           {message.isStreaming ? (
-            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent-dark">
+            <span className="rounded-full bg-pop/15 px-2 py-0.5 text-[10.5px] font-bold text-pop">
               Typing…
             </span>
           ) : null}
@@ -99,21 +99,21 @@ export function MessageBubble({
           ) : null}
 
           {message.content ? (
-            <p className="max-w-[680px] whitespace-pre-wrap break-words text-[15.5px] leading-[1.65] text-foreground">
+            <p className="max-w-[680px] whitespace-pre-wrap break-words text-[15.5px] leading-[1.65] text-white/90">
               {message.content}
               {message.isStreaming ? (
-                <span className="ml-1.5 inline-block h-4 w-[3px] translate-y-0.5 animate-pulse rounded-full bg-accent align-baseline" />
+                <span className="ml-1.5 inline-block h-4 w-[3px] translate-y-0.5 animate-pulse rounded-full bg-pop align-baseline" />
               ) : null}
             </p>
           ) : message.isStreaming ? (
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-cream px-4 py-3 shadow-soft">
-              <span className="text-[12.5px] font-medium text-muted-foreground">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-4 py-3">
+              <span className="text-[12.5px] font-medium text-white/55">
                 Genie is thinking
               </span>
               <span className="ml-1 flex items-center gap-1" aria-hidden>
-                <span className="size-1.5 animate-bounce rounded-full bg-accent [animation-delay:0ms]" />
-                <span className="size-1.5 animate-bounce rounded-full bg-accent [animation-delay:150ms]" />
-                <span className="size-1.5 animate-bounce rounded-full bg-accent [animation-delay:300ms]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-pop [animation-delay:0ms]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-pop [animation-delay:150ms]" />
+                <span className="size-1.5 animate-bounce rounded-full bg-pop [animation-delay:300ms]" />
               </span>
               <span className="sr-only">Genie is thinking</span>
             </div>
@@ -130,19 +130,19 @@ export function MessageBubble({
           ) : null}
 
           {!message.isStreaming && message.errorMessage && !message.preview ? (
-            <div className="flex max-w-[560px] items-start gap-3 rounded-[20px] border border-[#b3261e]/15 bg-[#fdf0ef] px-4 py-3.5">
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#b3261e] text-[12px] font-bold text-white">
+            <div className="flex max-w-[560px] items-start gap-3 rounded-[20px] border border-red-400/25 bg-red-500/10 px-4 py-3.5">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-red-500 text-[12px] font-extrabold text-white">
                 !
               </span>
               <div className="min-w-0">
-                <p className="text-[13.5px] leading-relaxed text-[#b3261e]">
+                <p className="text-[13.5px] leading-relaxed text-red-200">
                   {message.errorMessage}
                 </p>
                 {onRetry ? (
                   <button
                     type="button"
                     onClick={() => onRetry(message)}
-                    className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-[#b3261e] shadow-soft transition hover:bg-[#fdf0ef] active:scale-[0.97]"
+                    className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-red-500/20 px-3 py-1.5 text-[12px] font-bold text-red-100 ring-1 ring-red-400/30 transition hover:bg-red-500/30 active:scale-[0.97]"
                   >
                     <RotateCcw className="size-3.5" aria-hidden /> Retry message
                   </button>
@@ -155,8 +155,8 @@ export function MessageBubble({
             <div className="space-y-5 pt-1">
               {message.restaurants && message.restaurants.length > 0 ? (
                 <div className="max-w-[680px] space-y-2.5">
-                  <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                    <Store className="size-3.5 text-accent" aria-hidden />
+                  <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-white/45">
+                    <Store className="size-3.5 text-pop" aria-hidden />
                     Restaurants for you
                   </p>
                   <div className="grid gap-2.5">
@@ -176,20 +176,17 @@ export function MessageBubble({
                 ? groupDishesByRestaurant(message.dishes).map((group) => (
                     <div key={group.restaurantId} className="min-w-0 space-y-2.5">
                       <p className="flex items-baseline gap-2">
-                        <span className="text-[15px] font-bold tracking-tight text-foreground">
+                        <span className="text-[15px] font-extrabold tracking-tight text-white">
                           {group.restaurantName}
                         </span>
-                        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-dark">
+                        <span className="rounded-full bg-pop/15 px-2 py-0.5 text-[11px] font-bold text-pop">
                           {group.dishes.length} dish
                           {group.dishes.length === 1 ? "" : "es"}
                         </span>
                       </p>
                       {/* Container-aware columns: auto-fill packs as many
                           >=210px tracks as actually fit the chat column
-                          (viewport breakpoints lied here — the sidebar and
-                          cart panel shrink the column far below the
-                          viewport width, forcing cards off-screen) and
-                          wraps the rest, so every dish stays visible. */}
+                          and wraps the rest, so every dish is visible. */}
                       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(210px,100%),1fr))] gap-2.5 sm:gap-3">
                         {group.dishes.map((dish) => (
                           <FoodCard
@@ -219,9 +216,9 @@ export function MessageBubble({
                   type="button"
                   onClick={() => onSuggestion(suggestion)}
                   className={cn(
-                    "cursor-pointer rounded-full border border-border bg-cream px-3.5 py-2",
-                    "text-[13px] font-medium text-muted-foreground shadow-soft",
-                    "transition-all duration-200 hover:border-accent/50 hover:bg-accent-soft hover:text-accent-dark active:scale-[0.97]",
+                    "cursor-pointer rounded-full border border-white/12 bg-white/[0.05]",
+                    "px-3.5 py-2 text-[13px] font-medium text-white/65",
+                    "transition-all duration-200 hover:border-pop/50 hover:bg-pop/10 hover:text-pop active:scale-[0.97]",
                   )}
                 >
                   {suggestion}

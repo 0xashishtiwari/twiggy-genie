@@ -30,35 +30,35 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className={cn(
-          "flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border bg-cream/80 py-2.5 pl-3 pr-2.5 text-left shadow-soft backdrop-blur-sm transition-colors duration-200 hover:bg-cream",
-          hasError && !allDone ? "border-[#b3261e]/25" : "border-border",
+          "flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border bg-white/[0.05] py-2.5 pl-3 pr-2.5 text-left backdrop-blur-sm transition-colors duration-200 hover:bg-white/[0.08]",
+          hasError && !allDone ? "border-red-400/30" : "border-white/10",
         )}
       >
         {allDone ? (
           <span
             className={cn(
-              "flex size-5 shrink-0 items-center justify-center rounded-full text-white",
-              hasError ? "bg-[#b3261e]" : "bg-accent",
+              "flex size-5 shrink-0 items-center justify-center rounded-full",
+              hasError ? "bg-red-500 text-white" : "bg-pop text-pop-ink",
             )}
           >
             {hasError ? <X className="size-3" /> : <Check className="size-3" />}
           </span>
         ) : (
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-soft">
-            <Loader2 className="size-3 animate-spin text-accent-dark" />
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-pop/15">
+            <Loader2 className="size-3 animate-spin text-pop" />
           </span>
         )}
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground/85">
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-white/75">
           {summary}
         </span>
         {!allDone ? (
-          <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
+          <span className="shrink-0 text-[11px] font-medium tabular-nums text-white/40">
             {doneCount}/{steps.length}
           </span>
         ) : null}
         <ChevronDown
           className={cn(
-            "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+            "size-4 shrink-0 text-white/40 transition-transform duration-200",
             open && "rotate-180",
           )}
         />
@@ -66,7 +66,7 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
 
       {!allDone ? (
         <div
-          className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted"
+          className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10"
           role="progressbar"
           aria-valuenow={progress}
           aria-valuemin={0}
@@ -74,7 +74,7 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
           aria-label="Progress"
         >
           <motion.div
-            className="h-full rounded-full bg-accent"
+            className="h-full rounded-full bg-pop"
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           />
@@ -92,7 +92,7 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
           >
             <ul className="relative mt-3 space-y-2.5 pb-1 pl-1">
               <span
-                className="absolute bottom-2 left-[13px] top-2 w-px bg-border"
+                className="absolute bottom-2 left-[13px] top-2 w-px bg-white/10"
                 aria-hidden
               />
               {steps.map((step) => (
@@ -101,28 +101,28 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
                   className="relative flex items-center gap-3 text-[13px]"
                 >
                   {step.status === "done" ? (
-                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-soft">
+                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full bg-pop text-pop-ink shadow-[0_2px_10px_rgba(183,240,74,0.3)]">
                       <Check className="size-3" />
                     </span>
                   ) : step.status === "error" ? (
-                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#b3261e] text-white shadow-soft">
+                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full bg-red-500 text-white shadow-[0_2px_10px_rgba(239,68,68,0.35)]">
                       <X className="size-3" />
                     </span>
                   ) : step.status === "active" ? (
-                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-cream shadow-soft">
-                      <Loader2 className="size-3 animate-spin text-accent" />
+                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-pop/40 bg-[#171e18] shadow-[0_2px_10px_rgba(0,0,0,0.4)]">
+                      <Loader2 className="size-3 animate-spin text-pop" />
                     </span>
                   ) : (
-                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground/60">
+                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/35">
                       <span className="size-1.5 rounded-full bg-current" />
                     </span>
                   )}
                   <span
                     className={cn(
-                      step.status === "done" && "text-foreground",
-                      step.status === "active" && "font-medium text-foreground",
-                      step.status === "pending" && "text-muted-foreground/70",
-                      step.status === "error" && "text-[#b3261e]",
+                      step.status === "done" && "text-white/85",
+                      step.status === "active" && "font-semibold text-white",
+                      step.status === "pending" && "text-white/40",
+                      step.status === "error" && "text-red-300",
                     )}
                   >
                     {step.label}

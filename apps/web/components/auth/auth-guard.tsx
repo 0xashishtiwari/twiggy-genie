@@ -2,19 +2,16 @@
 
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/store/auth-context";
+import { AppLoader } from "@/components/ui/app-loader";
 
-export function AuthLoadingScreen({ label = "Checking your session" }: { label?: string }) {
+export function AuthLoadingScreen({ label = "Welcome back" }: { label?: string }) {
+  // Fixed overlay: this screen renders inside the auth page shell's
+  // centered column, which would otherwise squeeze the loader into a
+  // narrow strip instead of covering the viewport.
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-white px-5">
-      <span className="flex size-12 animate-pulse items-center justify-center rounded-full bg-neutral-950 text-white">
-        <Sparkles className="size-5" aria-hidden />
-      </span>
-      <p className="flex items-center gap-2 pt-5 text-[14px] text-neutral-500">
-        <Loader2 className="size-4 animate-spin text-neutral-950" aria-hidden />
-        {label}…
-      </p>
+    <div className="fixed inset-0 z-[100]">
+      <AppLoader label={label} className="h-full" />
     </div>
   );
 }

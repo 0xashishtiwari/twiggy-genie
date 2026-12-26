@@ -29,9 +29,17 @@
 
   /* Chat palette: warm paper, deep leaf green, terracotta spice */
   --color-cream: #fffdf7;
-  --color-chat-bg: #f6f3ec;
+  --color-chat-bg: #10150f;
   --color-spice: #c25e1e;
   --color-spice-soft: #f9ecdf;
+
+  /* Dashboard dark theme: deep ink-green surfaces, electric lime pop */
+  --color-ink: #0b100d;
+  --color-panel: #121915;
+  --color-card-dark: #182019;
+  --color-pop: #b7f04a;
+  --color-pop-dark: #8fd41e;
+  --color-pop-ink: #131a08;
 
   --font-sans: var(--font-geist-sans), ui-sans-system, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -110,20 +118,20 @@ body {
   display: none;
 }
 
-/* Chat canvas: warm paper with a faint dot grid and a soft sage glow
-   at the top. Colours come from the theme tokens above. */
+/* Chat canvas: deep ink with a faint lime glow at the top and a
+   subtle dot grid. Colours come from the theme tokens above. */
 .chat-bg {
-  background-color: var(--color-chat-bg);
+  background-color: #10150f;
   background-image:
-    radial-gradient(ellipse 70% 340px at 50% -60px, rgba(165, 173, 150, 0.28), transparent 70%),
-    radial-gradient(circle, rgba(38, 53, 43, 0.07) 1px, transparent 1px);
+    radial-gradient(ellipse 65% 320px at 50% -70px, rgba(183, 240, 74, 0.1), transparent 70%),
+    radial-gradient(circle, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
   background-size: auto, 26px 26px;
 }
 
-/* Food-card image placeholder: sage wash with the same faint dot texture. */
+/* Fallback texture for artwork areas without a real image (dark theme). */
 .card-texture {
-  background-color: var(--color-accent-soft);
-  background-image: radial-gradient(circle, rgba(46, 107, 79, 0.14) 1px, transparent 1px);
+  background-color: #1b241c;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
   background-size: 18px 18px;
 }
 

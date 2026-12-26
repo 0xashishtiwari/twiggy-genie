@@ -11,7 +11,6 @@ import {
   Minus,
   Plus,
   Star,
-  UtensilsCrossed,
 } from "lucide-react";
 import type { Dish } from "@/lib/types";
 import { formatPrice } from "@/lib/utils";
@@ -27,13 +26,41 @@ interface FoodCardProps {
   onDecrement?: (dish: Dish) => void;
 }
 
+/** Deterministic artwork gradients (backend dishes have no photos). */
+const ART_GRADIENTS: Array<[string, string]> = [
+  ["#22402e", "#5b8c3e"],
+  ["#3a2410", "#b45309"],
+  ["#2b1608", "#9a3412"],
+  ["#0f2e33", "#177e7a"],
+  ["#33150f", "#b91c1c"],
+  ["#14261a", "#3f7d34"],
+  ["#2c1e04", "#a16207"],
+  ["#1d2333", "#475569"],
+];
+
+function artworkFor(dish: Dish): { background: string; initials: string } {
+  const seed = `${dish.id}${dish.name}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  const [from, to] = ART_GRADIENTS[hash % ART_GRADIENTS.length]!;
+  const initials = dish.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0))
+    .join("")
+    .toUpperCase();
+  return {
+    background: `linear-gradient(135deg, ${from} 0%, ${to} 115%)`,
+    initials: initials || "•",
+  };
+}
+
 /**
- * Recommendation card with consistent height: fixed-height image
- * area with an honest placeholder (no fabricated photos), two-line
- * clamped title, aligned meta/footer rows via mt-auto, and explicit
- * pending/unavailable states. All values come from backend records.
- * Fluid width (`w-full`) so it works in the responsive grid the
- * chat renders instead of its own fixed track size.
+ * Recommendation card (dark dashboard theme): rich gradient artwork
+ * with the dish's monogram (no fabricated photos), two-line clamped
+ * title, aligned meta/footer rows via mt-auto, and explicit
+ * pending/unavailable states. Fluid width for the chat grid.
  */
 export function FoodCard({
   dish,
@@ -46,6 +73,7 @@ export function FoodCard({
   const [justAdded, setJustAdded] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unavailable = dish.available === false;
+  const art = artworkFor(dish);
 
   useEffect(() => {
     return () => {
@@ -74,9 +102,13 @@ export function FoodCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-border bg-cream shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-lift"
+      className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[24px] border border-white/[0.08] bg-card-dark shadow-[0_10px_30px_rgba(0,0,0,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-pop/40 hover:shadow-[0_16px_40px_rgba(0,0,0,0.45)]"
     >
-      <div className="card-texture relative h-32 shrink-0 overflow-hidden">
+      <div
+        className="relative h-32 shrink-0 overflow-hidden"
+        style={dish.image ? undefined : { background: art.background }}
+        aria-hidden={dish.image ? undefined : true}
+      >
         {dish.image ? (
           <Image
             src={dish.image}
@@ -89,34 +121,42 @@ export function FoodCard({
             )}
           />
         ) : (
-          <span className="absolute inset-0 flex items-center justify-center">
-            <span className="flex size-12 items-center justify-center rounded-full bg-white/70 text-accent/50 shadow-soft">
-              <UtensilsCrossed className="size-5" aria-hidden />
+          <>
+            <span className="card-texture absolute inset-0 opacity-60" />
+            <span
+              className="absolute -bottom-4 right-3 select-none font-serif text-[76px] font-semibold italic leading-none text-white/25 transition-transform duration-500 group-hover:scale-110"
+              aria-hidden
+            >
+              {art.initials}
             </span>
-          </span>
+            <span
+              className="absolute left-4 top-1/2 size-16 -translate-y-1/2 rounded-full bg-white/10 backdrop-blur-[2px]"
+              aria-hidden
+            />
+          </>
         )}
         {dish.isPopular ? (
-          <Badge className="absolute left-3 top-3 bg-spice text-white shadow-soft">
+          <Badge className="absolute left-3 top-3 bg-pop font-bold text-pop-ink shadow-[0_4px_14px_rgba(183,240,74,0.35)]">
             Popular
           </Badge>
         ) : null}
         <div
-          className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-white/95 py-1 pl-1.5 pr-2.5 shadow-soft"
+          className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-black/45 py-1 pl-1.5 pr-2.5 backdrop-blur-sm"
           aria-label={vegLabel}
         >
           <VegDot vegetarian={dish.isVegetarian} />
-          <span className="text-[10px] font-semibold tracking-wide text-neutral-700">
+          <span className="text-[10px] font-semibold tracking-wide text-white">
             {vegLabel}
           </span>
         </div>
-        {dish.spiceLevel ? (
-          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-neutral-950/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-            <Flame className="size-3 text-spice-soft" aria-hidden />
+        {dish.spiceLevel && !unavailable ? (
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+            <Flame className="size-3 text-orange-300" aria-hidden />
             {dish.spiceLevel}
           </span>
         ) : null}
         {unavailable ? (
-          <span className="absolute inset-x-0 bottom-0 bg-neutral-950/70 py-1.5 text-center text-[11px] font-semibold tracking-wide text-white">
+          <span className="absolute inset-x-0 bottom-0 bg-black/65 py-1.5 text-center text-[11px] font-bold tracking-wide text-white">
             Currently unavailable
           </span>
         ) : null}
@@ -124,25 +164,25 @@ export function FoodCard({
 
       <div className="flex flex-1 flex-col p-4">
         {dish.restaurantName ? (
-          <p className="truncate text-[10.5px] font-bold uppercase tracking-[0.1em] text-accent">
+          <p className="truncate text-[10.5px] font-bold uppercase tracking-[0.12em] text-pop">
             {dish.restaurantName}
           </p>
         ) : null}
 
-        <h4 className="line-clamp-2 min-h-[42px] pt-1 text-[15px] font-semibold leading-snug text-foreground">
+        <h4 className="line-clamp-2 min-h-[42px] pt-1 text-[15px] font-semibold leading-snug text-white">
           {dish.name}
         </h4>
 
         {dish.description ? (
-          <p className="line-clamp-2 pt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+          <p className="line-clamp-2 pt-1 text-[12.5px] leading-relaxed text-white/45">
             {dish.description}
           </p>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-[11.5px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2.5 text-[11.5px] text-white/45">
           {dish.rating > 0 ? (
-            <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-              <Star className="size-3.5 fill-spice text-spice" aria-hidden />
+            <span className="inline-flex items-center gap-1 font-bold text-white">
+              <Star className="size-3.5 fill-amber-300 text-amber-300" aria-hidden />
               {dish.rating.toFixed(1)}
             </span>
           ) : null}
@@ -152,41 +192,41 @@ export function FoodCard({
           </span>
           {dish.calories ? <span>{dish.calories} kcal</span> : null}
           {dish.jainFriendly ? (
-            <Badge className="bg-accent-soft text-accent-dark">Jain</Badge>
+            <Badge className="bg-pop/15 text-pop">Jain</Badge>
           ) : null}
           {dish.allergens.length > 0 ? (
-            <Badge className="max-w-full bg-spice-soft text-spice">
+            <Badge className="max-w-full bg-orange-400/15 text-orange-300">
               Contains {dish.allergens.join(", ")}
             </Badge>
           ) : null}
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-          <span className="text-[16px] font-bold tracking-tight text-foreground">
+          <span className="text-[16px] font-extrabold tracking-tight tabular-nums text-white">
             {formatPrice(dish.price)}
           </span>
 
           {unavailable ? (
-            <span className="inline-flex h-9 items-center rounded-full bg-muted px-3.5 text-[12px] font-medium text-muted-foreground">
+            <span className="inline-flex h-9 items-center rounded-full bg-white/[0.07] px-3.5 text-[12px] font-medium text-white/40">
               Unavailable
             </span>
           ) : quantityInCart > 0 && onIncrement && onDecrement ? (
-            <div className="flex items-center gap-0.5 rounded-full bg-forest p-1 shadow-soft">
+            <div className="flex items-center gap-0.5 rounded-full bg-pop p-1 shadow-[0_4px_16px_rgba(183,240,74,0.3)]">
               <button
                 type="button"
                 aria-label={`Remove one ${dish.name}`}
                 disabled={pending}
                 onClick={() => onDecrement(dish)}
-                className="flex size-7 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:opacity-50 cursor-pointer"
+                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-pop-ink transition hover:bg-pop-ink/10 disabled:opacity-50"
               >
-                <Minus className="size-3.5" />
+                <Minus className="size-3.5" aria-hidden />
               </button>
               <motion.span
                 key={quantityInCart}
                 initial={{ scale: 0.8, opacity: 0.5 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.15 }}
-                className="min-w-6 text-center text-sm font-bold text-white"
+                className="min-w-6 text-center text-sm font-extrabold tabular-nums text-pop-ink"
                 aria-live="polite"
               >
                 {quantityInCart}
@@ -196,9 +236,9 @@ export function FoodCard({
                 aria-label={`Add one more ${dish.name}`}
                 disabled={pending}
                 onClick={() => onIncrement(dish)}
-                className="flex size-7 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:opacity-50 cursor-pointer"
+                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-pop-ink transition hover:bg-pop-ink/10 disabled:opacity-50"
               >
-                <Plus className="size-3.5" />
+                <Plus className="size-3.5" aria-hidden />
               </button>
             </div>
           ) : (
@@ -208,23 +248,23 @@ export function FoodCard({
               disabled={pending}
               aria-busy={pending}
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-all duration-200 active:scale-95 cursor-pointer disabled:cursor-wait",
+                "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-bold transition-all duration-200 active:scale-95 disabled:cursor-wait",
                 justAdded
-                  ? "bg-accent text-white"
-                  : "bg-forest text-white shadow-[0_4px_14px_rgba(38,53,43,0.35)] hover:bg-accent-dark disabled:opacity-70",
+                  ? "bg-white text-pop-ink"
+                  : "bg-pop text-pop-ink shadow-[0_4px_16px_rgba(183,240,74,0.3)] hover:bg-pop-dark disabled:opacity-70",
               )}
             >
               {pending ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" /> Adding…
+                  <Loader2 className="size-4 animate-spin" aria-hidden /> Adding…
                 </>
               ) : justAdded ? (
                 <>
-                  <Check className="size-4" /> Added
+                  <Check className="size-4" aria-hidden /> Added
                 </>
               ) : (
                 <>
-                  <Plus className="size-4" /> Add
+                  <Plus className="size-4" aria-hidden /> Add
                 </>
               )}
             </button>

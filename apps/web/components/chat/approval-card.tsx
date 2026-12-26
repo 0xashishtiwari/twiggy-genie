@@ -34,7 +34,8 @@ interface ApprovalCardProps {
  * Checkout preview with explicit approval. Shown only from backend
  * preview facts; placing an order requires pressing Approve here
  * (POST /api/agent/approve) — never a chat message.
- * Rendered as a receipt: dashed rules, item rows and a total block.
+ * Rendered as a receipt: lime header band, dashed rules, item rows
+ * and a bold total block (dark dashboard theme).
  */
 export function ApprovalCard({
   preview,
@@ -53,24 +54,26 @@ export function ApprovalCard({
     !isApproving && !expired && (!needsHighValue || highValueConfirmed);
 
   return (
-    <div className="w-full max-w-[560px] overflow-hidden rounded-[24px] border border-border bg-cream shadow-lift">
+    <div className="w-full max-w-[560px] overflow-hidden rounded-[24px] border border-white/10 bg-card-dark shadow-[0_16px_44px_rgba(0,0,0,0.45)]">
       {/* Receipt header */}
-      <div className="flex items-start gap-3.5 bg-forest px-5 py-4 text-white">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
+      <div className="flex items-start gap-3.5 bg-pop px-5 py-4 text-pop-ink">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-pop-ink/10 ring-1 ring-pop-ink/15">
           <Store className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/60">
+          <p className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-pop-ink/55">
             Order preview
           </p>
-          <p className="truncate pt-0.5 text-[16px] font-semibold tracking-tight">
+          <p className="truncate pt-0.5 text-[16px] font-extrabold tracking-tight">
             {preview.restaurantName}
           </p>
-          <p className="flex items-center gap-1.5 pt-0.5 text-[12px] text-white/70">
-            <Clock3 className="size-3.5 shrink-0" aria-hidden />
-            {expired
-              ? "This preview has expired — ask Genie to preview again."
-              : `Expires ${expiresAt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`}
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 text-[12px] font-medium text-pop-ink/65">
+            <span className="inline-flex items-center gap-1">
+              <Clock3 className="size-3.5 shrink-0" aria-hidden />
+              {expired
+                ? "Expired — ask Genie to preview again."
+                : `Expires ${expiresAt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`}
+            </span>
             <span className="inline-flex items-center gap-1">
               <Bike className="size-3.5" aria-hidden />
               ~{preview.estimatedDeliveryMinutes} min
@@ -78,11 +81,11 @@ export function ApprovalCard({
           </p>
         </div>
         {state === "placed" ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-accent-dark">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-pop-ink px-2.5 py-1 text-[11px] font-extrabold text-pop">
             <Check className="size-3" aria-hidden /> Placed
           </span>
         ) : state === "rejected" ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/85">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-pop-ink/15 px-2.5 py-1 text-[11px] font-bold text-pop-ink/70">
             <X className="size-3" aria-hidden /> Not placed
           </span>
         ) : null}
@@ -97,18 +100,18 @@ export function ApprovalCard({
               className="flex items-baseline justify-between gap-3 text-[13.5px]"
             >
               <span className="min-w-0">
-                <span className="font-medium text-foreground">{item.dishName}</span>
-                <span className="whitespace-nowrap text-muted-foreground">
+                <span className="font-medium text-white">{item.dishName}</span>
+                <span className="whitespace-nowrap text-white/45">
                   {" "}
                   × {item.quantity} · {formatPrice(item.unitPrice)}
                 </span>
                 {item.priceChanged ? (
-                  <span className="ml-1.5 rounded-full bg-spice-soft px-1.5 py-0.5 text-[10px] font-semibold text-spice">
+                  <span className="ml-1.5 rounded-full bg-orange-400/15 px-1.5 py-0.5 text-[10px] font-bold text-orange-300">
                     price updated
                   </span>
                 ) : null}
               </span>
-              <span className="shrink-0 font-semibold tabular-nums text-foreground">
+              <span className="shrink-0 font-semibold tabular-nums text-white">
                 {formatPrice(item.itemTotal)}
               </span>
             </li>
@@ -116,12 +119,12 @@ export function ApprovalCard({
         </ul>
 
         {/* Totals */}
-        <dl className="mt-4 space-y-1.5 border-t border-dashed border-border pt-3.5 text-[13px]">
-          <div className="flex justify-between text-muted-foreground">
+        <dl className="mt-4 space-y-1.5 border-t border-dashed border-white/12 pt-3.5 text-[13px]">
+          <div className="flex justify-between text-white/50">
             <dt>Subtotal</dt>
             <dd className="tabular-nums">{formatPrice(preview.subtotal)}</dd>
           </div>
-          <div className="flex justify-between text-muted-foreground">
+          <div className="flex justify-between text-white/50">
             <dt>Delivery fee</dt>
             <dd className="tabular-nums">
               {preview.deliveryFee === 0
@@ -130,20 +133,20 @@ export function ApprovalCard({
             </dd>
           </div>
         </dl>
-        <div className="mt-3 flex items-center justify-between rounded-2xl bg-accent-soft px-4 py-3">
-          <span className="text-[13px] font-semibold text-accent-dark">Total</span>
-          <span className="text-[18px] font-bold tracking-tight tabular-nums text-accent-dark">
+        <div className="mt-3 flex items-center justify-between rounded-2xl bg-pop px-4 py-3 text-pop-ink">
+          <span className="text-[13px] font-extrabold">Total</span>
+          <span className="text-[18px] font-extrabold tracking-tight tabular-nums">
             {formatPrice(preview.total)}
           </span>
         </div>
 
-        <p className="flex items-start gap-1.5 pt-3.5 text-[12.5px] text-muted-foreground">
-          <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <p className="flex items-start gap-1.5 pt-3.5 text-[12.5px] text-white/45">
+          <MapPin className="mt-0.5 size-3.5 shrink-0 text-pop" aria-hidden />
           <span className="line-clamp-2">{preview.deliveryAddress}</span>
         </p>
 
         {state === "failed" && errorMessage ? (
-          <p className="mt-3.5 rounded-2xl bg-[#fdf0ef] px-4 py-3 text-[13px] leading-relaxed text-[#b3261e]">
+          <p className="mt-3.5 rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3 text-[13px] leading-relaxed text-red-200">
             {errorMessage}
           </p>
         ) : null}
@@ -151,16 +154,17 @@ export function ApprovalCard({
         {state === "awaiting" ? (
           <>
             {needsHighValue ? (
-              <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-spice/30 bg-spice-soft px-4 py-3 text-[13px] leading-relaxed text-foreground">
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-orange-300/30 bg-orange-400/10 px-4 py-3 text-[13px] leading-relaxed text-white/85">
                 <input
                   type="checkbox"
                   checked={highValueConfirmed}
                   onChange={(e) => setHighValueConfirmed(e.target.checked)}
-                  className="mt-0.5 size-4 shrink-0 accent-spice"
+                  className="mt-0.5 size-4 shrink-0 accent-pop"
                 />
                 <span>
                   I explicitly confirm this order total of{" "}
-                  <strong>{formatPrice(preview.total)}</strong> (above ₹2,000).
+                  <strong className="text-white">{formatPrice(preview.total)}</strong>{" "}
+                  (above ₹2,000).
                 </span>
               </label>
             ) : null}
@@ -168,7 +172,7 @@ export function ApprovalCard({
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-full sm:w-32"
+                className="rounded-full border-white/15 bg-transparent text-white hover:bg-white/[0.06] hover:text-white sm:w-32"
                 disabled={isApproving}
                 onClick={() => onApprove({ approved: false })}
               >
@@ -176,7 +180,7 @@ export function ApprovalCard({
               </Button>
               <Button
                 type="button"
-                className="flex-1 rounded-full bg-forest shadow-[0_6px_18px_rgba(38,53,43,0.3)] hover:bg-accent-dark"
+                className="flex-1 rounded-full bg-pop font-bold text-pop-ink shadow-[0_6px_20px_rgba(183,240,74,0.3)] hover:bg-pop-dark"
                 disabled={!canApprove}
                 onClick={() =>
                   onApprove({
@@ -200,8 +204,8 @@ export function ApprovalCard({
             </div>
             <p
               className={cn(
-                "pt-2.5 text-center text-[11.5px] text-muted-foreground",
-                expired && "font-semibold text-[#b3261e]",
+                "pt-2.5 text-center text-[11.5px] text-white/40",
+                expired && "font-semibold text-red-300",
               )}
             >
               {expired

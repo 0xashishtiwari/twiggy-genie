@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles } from "lucide-react";
-import { PixelStrip } from "@/components/landing/pixel-field";
 
 export function AuthPageShell({ children }: { children: ReactNode }) {
   return (
@@ -42,7 +41,6 @@ export function AuthPageShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <PixelStrip className="h-20 shrink-0 sm:h-24" />
     </div>
   );
 }

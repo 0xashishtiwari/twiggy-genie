@@ -23,7 +23,6 @@ import { useApp } from "@/lib/store/app-context";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { PixelStrip } from "@/components/landing/pixel-field";
 
 interface CartPanelProps {
   restaurants: Restaurant[];
@@ -35,10 +34,10 @@ interface CartPanelProps {
 }
 
 /**
- * Backend-cart panel. Items, prices and subtotal come from
- * GET /api/cart; quantity edits go through the cart API. Delivery
- * fee and total are shown only in the backend checkout preview
- * (never computed here).
+ * Backend-cart panel (dark dashboard theme). Items, prices and
+ * subtotal come from GET /api/cart; quantity edits go through the
+ * cart API. Delivery fee and total are shown only in the backend
+ * checkout preview (never computed here).
  */
 export function CartPanel({
   restaurants,
@@ -62,33 +61,38 @@ export function CartPanel({
     dishes.find((d) => d.id === dishId)?.image;
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-5 pt-5">
+    <div className="flex h-full flex-col text-white">
+      <div className="flex items-center justify-between px-5 pt-6">
         <div>
-          <h2 className="font-serif text-[20px] font-semibold italic tracking-tight text-foreground">
+          <h2 className="flex items-center gap-2 text-[19px] font-extrabold tracking-tight">
             Your cart
+            {count > 0 ? (
+              <span className="rounded-full bg-pop px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-pop-ink">
+                {count}
+              </span>
+            ) : null}
           </h2>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="pt-0.5 text-[12px] text-white/45">
             {count === 0
               ? "Nothing here yet"
               : `${count} item${count === 1 ? "" : "s"} · review anytime`}
           </p>
         </div>
-        <span className="flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent-dark">
-          <ShoppingBag className="size-[18px]" />
+        <span className="flex size-11 items-center justify-center rounded-2xl bg-white/[0.06] text-pop ring-1 ring-white/[0.08]">
+          <ShoppingBag className="size-5" aria-hidden />
         </span>
       </div>
 
       {app.cartError ? (
-        <div className="mx-5 mt-4 rounded-2xl bg-[#fdf0ef] px-4 py-3">
-          <p className="text-[13px] leading-relaxed text-[#b3261e]">
+        <div className="mx-5 mt-4 rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3">
+          <p className="text-[13px] leading-relaxed text-red-200">
             {app.cartError}
           </p>
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
             <button
               type="button"
               onClick={() => app.refetchCart()}
-              className="text-[12px] font-medium text-[#b3261e] underline underline-offset-2 cursor-pointer"
+              className="cursor-pointer text-[12px] font-medium text-red-200 underline underline-offset-2"
             >
               Retry loading cart
             </button>
@@ -96,7 +100,7 @@ export function CartPanel({
               <button
                 type="button"
                 onClick={() => void app.clearCart().catch(() => undefined)}
-                className="text-[12px] font-medium text-[#b3261e] underline underline-offset-2 cursor-pointer"
+                className="cursor-pointer text-[12px] font-medium text-red-200 underline underline-offset-2"
               >
                 Clear cart to switch restaurant
               </button>
@@ -107,17 +111,17 @@ export function CartPanel({
 
       {restaurant ? (
         <div className="px-5 pt-4">
-          <div className="rounded-card border border-border bg-background/60 p-3">
+          <div className="rounded-[20px] border border-white/[0.08] bg-white/[0.04] p-3.5">
             <div className="flex items-center gap-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-pop/15 text-pop">
                 <UtensilsCrossed className="size-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1 leading-tight">
-                <p className="truncate text-[14px] font-medium text-foreground">
+                <p className="truncate text-[14px] font-semibold text-white">
                   {restaurant.name}
                 </p>
-                <p className="flex items-center gap-1 text-[12px] text-muted-foreground">
-                  <Clock className="size-3 shrink-0" />
+                <p className="flex items-center gap-1 pt-0.5 text-[12px] text-white/45">
+                  <Clock className="size-3 shrink-0" aria-hidden />
                   <span className="truncate">
                     {restaurant.isAvailable ? "Open now" : "Closed"} ·{" "}
                     {restaurant.city}
@@ -128,7 +132,7 @@ export function CartPanel({
                 type="button"
                 onClick={() => setPickerOpen((v) => !v)}
                 aria-expanded={pickerOpen}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-[12px] font-medium text-accent-dark shadow-soft transition hover:bg-accent-soft cursor-pointer"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-white/[0.07] px-3 py-1.5 text-[12px] font-semibold text-pop ring-1 ring-white/[0.08] transition hover:bg-pop/15"
               >
                 Change
                 <ChevronDown
@@ -136,6 +140,7 @@ export function CartPanel({
                     "size-3.5 transition-transform",
                     pickerOpen && "rotate-180",
                   )}
+                  aria-hidden
                 />
               </button>
             </div>
@@ -160,16 +165,16 @@ export function CartPanel({
                               onChangeRestaurant(option);
                               setPickerOpen(false);
                             }}
-                            className="flex w-full items-center justify-between rounded-2xl px-3 py-2 text-left text-[13px] text-foreground transition hover:bg-muted cursor-pointer"
+                            className="flex w-full cursor-pointer items-center justify-between rounded-2xl px-3 py-2 text-left text-[13px] text-white transition hover:bg-white/[0.06]"
                           >
                             <span>
                               <span className="font-medium">{option.name}</span>
-                              <span className="block text-[11px] text-muted-foreground">
+                              <span className="block text-[11px] text-white/40">
                                 {option.cuisines.join(" · ")} · {option.area}
                                 {option.isOpen ? "" : " · Closed"}
                               </span>
                             </span>
-                            <span className="text-[12px] text-muted-foreground">
+                            <span className="text-[12px] text-amber-300">
                               ★ {option.rating}
                             </span>
                           </button>
@@ -185,24 +190,24 @@ export function CartPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {app.cartLoading && lines.length === 0 ? (
-          <p className="flex items-center gap-2 pt-6 text-[13px] text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Loading your cart…
+          <p className="flex items-center gap-2 pt-6 text-[13px] text-white/50">
+            <Loader2 className="size-4 animate-spin text-pop" aria-hidden /> Loading
+            your cart…
           </p>
         ) : app.cartLoadError && lines.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
-            <span className="flex size-16 items-center justify-center rounded-full bg-[#fdf0ef] text-[#b3261e]">
-              <ShoppingBag className="size-6" />
+            <span className="flex size-16 items-center justify-center rounded-full border border-red-400/25 bg-red-500/10 text-red-300">
+              <ShoppingBag className="size-6" aria-hidden />
             </span>
-            <p className="pt-4 text-[15px] font-medium text-foreground">
+            <p className="pt-4 text-[15px] font-semibold text-white">
               We couldn&apos;t load your cart
             </p>
-            <p className="max-w-[260px] pt-1 text-[13px] leading-relaxed text-muted-foreground">
+            <p className="max-w-[260px] pt-1 text-[13px] leading-relaxed text-white/45">
               {app.cartLoadError}
             </p>
             <Button
-              variant="soft"
               size="sm"
-              className="mt-4 rounded-full"
+              className="mt-4 rounded-full bg-pop font-bold text-pop-ink hover:bg-pop-dark"
               onClick={() => app.refetchCart()}
             >
               Retry
@@ -210,22 +215,27 @@ export function CartPanel({
           </div>
         ) : lines.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
-            <span className="flex size-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <ShoppingBag className="size-6" />
+            <span className="relative flex size-20 items-center justify-center rounded-full border border-dashed border-pop/40 bg-pop/[0.07] text-pop">
+              <ShoppingBag className="size-8" aria-hidden />
+              <span
+                className="absolute -right-1 -top-1 flex size-6 items-center justify-center rounded-full bg-pop text-[11px] font-extrabold text-pop-ink"
+                aria-hidden
+              >
+                0
+              </span>
             </span>
-            <p className="pt-4 text-[15px] font-medium text-foreground">
+            <p className="pt-5 text-[16px] font-bold tracking-tight text-white">
               Your cart is empty
             </p>
-            <p className="max-w-[220px] pt-1 text-[13px] leading-relaxed text-muted-foreground">
-              Ask Genie for a dish and it will appear here.
+            <p className="max-w-[230px] pt-1.5 text-[13px] leading-relaxed text-white/45">
+              Ask Genie for a dish and it will appear here, ready to preview.
             </p>
             <Button
-              variant="soft"
               size="sm"
-              className="mt-4 rounded-full"
+              className="mt-5 rounded-full bg-pop font-bold text-pop-ink shadow-[0_6px_20px_rgba(183,240,74,0.25)] hover:bg-pop-dark"
               onClick={onBrowsePopular}
             >
-              <Sparkles className="size-3.5" />
+              <Sparkles className="size-3.5" aria-hidden />
               Browse popular dishes
             </Button>
           </div>
@@ -242,9 +252,9 @@ export function CartPanel({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: 24, height: 0, marginBottom: 0 }}
                     transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                    className="flex gap-3 rounded-card border border-border bg-surface p-3 shadow-soft"
+                    className="flex gap-3 rounded-[20px] border border-white/[0.08] bg-white/[0.04] p-3"
                   >
-                    <div className="relative size-14 shrink-0 overflow-hidden rounded-[16px] bg-muted">
+                    <div className="card-texture relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl">
                       {image ? (
                         <Image
                           src={image}
@@ -254,14 +264,14 @@ export function CartPanel({
                           className="object-cover"
                         />
                       ) : (
-                        <span className="absolute inset-0 flex items-center justify-center text-muted-foreground/60">
-                          <UtensilsCrossed className="size-5" aria-hidden />
+                        <span className="font-serif text-[20px] font-semibold italic text-pop/80" aria-hidden>
+                          {item.dishName.charAt(0)}
                         </span>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="truncate text-[13.5px] font-medium text-foreground">
+                        <p className="truncate text-[13.5px] font-semibold text-white">
                           {item.dishName}
                         </p>
                         <button
@@ -272,16 +282,16 @@ export function CartPanel({
                               .removeFromCart(item.dishId)
                               .catch(() => undefined)
                           }
-                          className="shrink-0 rounded-full p-1 text-muted-foreground transition hover:bg-muted hover:text-[#b3261e] cursor-pointer"
+                          className="shrink-0 cursor-pointer rounded-full p-1 text-white/40 transition hover:bg-white/[0.06] hover:text-red-300"
                         >
-                          <Trash2 className="size-3.5" />
+                          <Trash2 className="size-3.5" aria-hidden />
                         </button>
                       </div>
-                      <p className="text-[12px] text-muted-foreground">
+                      <p className="text-[12px] text-white/40">
                         {formatPrice(item.unitPrice)} each
                       </p>
                       <div className="flex items-center justify-between pt-1.5">
-                        <div className="flex items-center gap-1 rounded-full bg-muted p-0.5">
+                        <div className="flex items-center gap-1 rounded-full bg-white/[0.07] p-0.5 ring-1 ring-white/[0.06]">
                           <button
                             type="button"
                             aria-label={`One less ${item.dishName}`}
@@ -290,16 +300,16 @@ export function CartPanel({
                                 .updateQuantity(item.dishId, item.quantity - 1)
                                 .catch(() => undefined)
                             }
-                            className="flex size-7 items-center justify-center rounded-full bg-surface text-foreground shadow-soft transition hover:bg-accent-soft cursor-pointer"
+                            className="flex size-7 cursor-pointer items-center justify-center rounded-full text-white transition hover:bg-pop hover:text-pop-ink"
                           >
-                            <Minus className="size-3.5" />
+                            <Minus className="size-3.5" aria-hidden />
                           </button>
                           <motion.span
                             key={item.quantity}
                             initial={{ scale: 0.75, opacity: 0.4 }}
                             animate={{ scale: 1, opacity: 1 }}
                             transition={{ duration: 0.15 }}
-                            className="min-w-6 text-center text-[13px] font-semibold text-foreground"
+                            className="min-w-6 text-center text-[13px] font-bold tabular-nums text-white"
                           >
                             {item.quantity}
                           </motion.span>
@@ -311,12 +321,12 @@ export function CartPanel({
                                 .updateQuantity(item.dishId, item.quantity + 1)
                                 .catch(() => undefined)
                             }
-                            className="flex size-7 items-center justify-center rounded-full bg-surface text-foreground shadow-soft transition hover:bg-accent-soft cursor-pointer"
+                            className="flex size-7 cursor-pointer items-center justify-center rounded-full text-white transition hover:bg-pop hover:text-pop-ink"
                           >
-                            <Plus className="size-3.5" />
+                            <Plus className="size-3.5" aria-hidden />
                           </button>
                         </div>
-                        <span className="text-[14px] font-semibold text-foreground">
+                        <span className="text-[14px] font-bold tabular-nums text-white">
                           {formatPrice(item.itemTotal)}
                         </span>
                       </div>
@@ -330,50 +340,48 @@ export function CartPanel({
       </div>
 
       {lines.length > 0 ? (
-        <div className="border-t border-border px-5 py-4">
+        <div className="border-t border-white/[0.08] px-5 py-4">
           {toFreeDelivery > 0 ? (
-            <p className="flex items-center gap-1.5 pb-3 text-[12px] text-muted-foreground">
-              <Bike className="size-3.5 text-accent" />
+            <p className="flex items-center gap-1.5 pb-3 text-[12px] text-white/50">
+              <Bike className="size-3.5 text-pop" aria-hidden />
               Add {formatPrice(toFreeDelivery)} more for free delivery
             </p>
           ) : (
-            <p className="flex items-center gap-1.5 pb-3 text-[12px] font-medium text-[#1a7a34]">
-              <Bike className="size-3.5" />
+            <p className="flex items-center gap-1.5 pb-3 text-[12px] font-semibold text-pop">
+              <Bike className="size-3.5" aria-hidden />
               You unlocked free delivery
             </p>
           )}
 
           <dl className="space-y-1.5 text-[13.5px]">
-            <div className="flex justify-between text-[15px] font-semibold text-foreground">
+            <div className="flex justify-between text-[15px] font-bold text-white">
               <dt>Subtotal</dt>
-              <dd>{formatPrice(subtotal)}</dd>
+              <dd className="tabular-nums">{formatPrice(subtotal)}</dd>
             </div>
           </dl>
-          <p className="pt-1 text-[12px] text-muted-foreground">
+          <p className="pt-1 text-[12px] text-white/40">
             Delivery fee &amp; total are confirmed in your order preview.
           </p>
 
-          <p className="flex items-start gap-1.5 pt-3 text-[11.5px] leading-relaxed text-muted-foreground">
-            <MapPin className="mt-0.5 size-3 shrink-0" />
+          <p className="flex items-start gap-1.5 pt-3 text-[11.5px] leading-relaxed text-white/40">
+            <MapPin className="mt-0.5 size-3 shrink-0 text-pop" aria-hidden />
             <span className="line-clamp-1">{app.user.address}</span>
           </p>
 
           <Button
             size="lg"
-            className="mt-3.5 w-full rounded-2xl"
+            className="mt-3.5 w-full rounded-full bg-pop font-bold text-pop-ink shadow-[0_8px_24px_rgba(183,240,74,0.25)] hover:bg-pop-dark"
             onClick={onPreviewOrder}
           >
             Preview Order · {formatPrice(subtotal)}
           </Button>
-          <p className="pt-2.5 text-center text-[11px] text-muted-foreground">
+          <p className="pt-2.5 text-center text-[11px] text-white/35">
             Nothing is charged until you approve the preview
           </p>
         </div>
       ) : compact ? null : null}
 
       {lines.length > 0 && compact ? <span className="hidden" /> : null}
-
-      <PixelStrip className="h-10 shrink-0" />
     </div>
   );
 }
@@ -384,9 +392,9 @@ export function CartCloseButton({ onClose }: { onClose: () => void }) {
       type="button"
       onClick={onClose}
       aria-label="Close cart"
-      className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground transition hover:text-foreground cursor-pointer"
+      className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-white/70 ring-1 ring-white/10 transition hover:text-white"
     >
-      <X className="size-4" />
+      <X className="size-4" aria-hidden />
     </button>
   );
 }
