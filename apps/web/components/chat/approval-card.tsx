@@ -54,20 +54,20 @@ export function ApprovalCard({
     !isApproving && !expired && (!needsHighValue || highValueConfirmed);
 
   return (
-    <div className="w-full max-w-[560px] overflow-hidden rounded-[24px] border border-white/10 bg-card-dark shadow-[0_16px_44px_rgba(0,0,0,0.45)]">
+    <div className="w-full max-w-[560px] overflow-hidden rounded-[24px] border border-border bg-surface shadow-[0_16px_44px_rgba(38,53,43,0.45)]">
       {/* Receipt header */}
-      <div className="flex items-start gap-3.5 bg-pop px-5 py-4 text-pop-ink">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-pop-ink/10 ring-1 ring-pop-ink/15">
+      <div className="flex items-start gap-3.5 bg-forest px-5 py-4 text-white">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
           <Store className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-pop-ink/55">
+          <p className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-ivory/70">
             Order preview
           </p>
           <p className="truncate pt-0.5 text-[16px] font-extrabold tracking-tight">
             {preview.restaurantName}
           </p>
-          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 text-[12px] font-medium text-pop-ink/65">
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 text-[12px] font-medium text-ivory/80">
             <span className="inline-flex items-center gap-1">
               <Clock3 className="size-3.5 shrink-0" aria-hidden />
               {expired
@@ -75,17 +75,17 @@ export function ApprovalCard({
                 : `Expires ${expiresAt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Bike className="size-3.5" aria-hidden />
-              ~{preview.estimatedDeliveryMinutes} min
+              <Bike className="size-3.5" aria-hidden />~
+              {preview.estimatedDeliveryMinutes} min
             </span>
           </p>
         </div>
         {state === "placed" ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-pop-ink px-2.5 py-1 text-[11px] font-extrabold text-pop">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold text-accent">
             <Check className="size-3" aria-hidden /> Placed
           </span>
         ) : state === "rejected" ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-pop-ink/15 px-2.5 py-1 text-[11px] font-bold text-pop-ink/70">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted-dark px-2.5 py-1 text-[11px] font-bold text-ivory/70">
             <X className="size-3" aria-hidden /> Not placed
           </span>
         ) : null}
@@ -100,18 +100,20 @@ export function ApprovalCard({
               className="flex items-baseline justify-between gap-3 text-[13.5px]"
             >
               <span className="min-w-0">
-                <span className="font-medium text-white">{item.dishName}</span>
-                <span className="whitespace-nowrap text-white/45">
+                <span className="font-medium text-foreground">
+                  {item.dishName}
+                </span>
+                <span className="whitespace-nowrap text-muted-foreground">
                   {" "}
                   × {item.quantity} · {formatPrice(item.unitPrice)}
                 </span>
                 {item.priceChanged ? (
-                  <span className="ml-1.5 rounded-full bg-orange-400/15 px-1.5 py-0.5 text-[10px] font-bold text-orange-300">
+                  <span className="ml-1.5 rounded-full bg-orange-400/15 px-1.5 py-0.5 text-[10px] font-bold text-[#b45a1b]">
                     price updated
                   </span>
                 ) : null}
               </span>
-              <span className="shrink-0 font-semibold tabular-nums text-white">
+              <span className="shrink-0 font-semibold tabular-nums text-foreground">
                 {formatPrice(item.itemTotal)}
               </span>
             </li>
@@ -119,12 +121,12 @@ export function ApprovalCard({
         </ul>
 
         {/* Totals */}
-        <dl className="mt-4 space-y-1.5 border-t border-dashed border-white/12 pt-3.5 text-[13px]">
-          <div className="flex justify-between text-white/50">
+        <dl className="mt-4 space-y-1.5 border-t border-dashed border-border pt-3.5 text-[13px]">
+          <div className="flex justify-between text-muted-foreground">
             <dt>Subtotal</dt>
             <dd className="tabular-nums">{formatPrice(preview.subtotal)}</dd>
           </div>
-          <div className="flex justify-between text-white/50">
+          <div className="flex justify-between text-muted-foreground">
             <dt>Delivery fee</dt>
             <dd className="tabular-nums">
               {preview.deliveryFee === 0
@@ -133,20 +135,23 @@ export function ApprovalCard({
             </dd>
           </div>
         </dl>
-        <div className="mt-3 flex items-center justify-between rounded-2xl bg-pop px-4 py-3 text-pop-ink">
+        <div className="mt-3 flex items-center justify-between rounded-2xl bg-forest px-4 py-3 text-white">
           <span className="text-[13px] font-extrabold">Total</span>
           <span className="text-[18px] font-extrabold tracking-tight tabular-nums">
             {formatPrice(preview.total)}
           </span>
         </div>
 
-        <p className="flex items-start gap-1.5 pt-3.5 text-[12.5px] text-white/45">
-          <MapPin className="mt-0.5 size-3.5 shrink-0 text-pop" aria-hidden />
+        <p className="flex items-start gap-1.5 pt-3.5 text-[12.5px] text-muted-foreground">
+          <MapPin
+            className="mt-0.5 size-3.5 shrink-0 text-accent"
+            aria-hidden
+          />
           <span className="line-clamp-2">{preview.deliveryAddress}</span>
         </p>
 
         {state === "failed" && errorMessage ? (
-          <p className="mt-3.5 rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3 text-[13px] leading-relaxed text-red-200">
+          <p className="mt-3.5 rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3 text-[13px] leading-relaxed text-[#b3261e]">
             {errorMessage}
           </p>
         ) : null}
@@ -154,16 +159,18 @@ export function ApprovalCard({
         {state === "awaiting" ? (
           <>
             {needsHighValue ? (
-              <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-orange-300/30 bg-orange-400/10 px-4 py-3 text-[13px] leading-relaxed text-white/85">
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-orange-300/30 bg-orange-400/10 px-4 py-3 text-[13px] leading-relaxed text-foreground/90">
                 <input
                   type="checkbox"
                   checked={highValueConfirmed}
                   onChange={(e) => setHighValueConfirmed(e.target.checked)}
-                  className="mt-0.5 size-4 shrink-0 accent-pop"
+                  className="mt-0.5 size-4 shrink-0 accent-[#2f4a3a]"
                 />
                 <span>
                   I explicitly confirm this order total of{" "}
-                  <strong className="text-white">{formatPrice(preview.total)}</strong>{" "}
+                  <strong className="text-foreground">
+                    {formatPrice(preview.total)}
+                  </strong>{" "}
                   (above ₹2,000).
                 </span>
               </label>
@@ -172,7 +179,7 @@ export function ApprovalCard({
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-full border-white/15 bg-transparent text-white hover:bg-white/[0.06] hover:text-white sm:w-32"
+                className="rounded-full border-border bg-transparent text-foreground hover:bg-muted hover:text-foreground sm:w-32"
                 disabled={isApproving}
                 onClick={() => onApprove({ approved: false })}
               >
@@ -180,7 +187,7 @@ export function ApprovalCard({
               </Button>
               <Button
                 type="button"
-                className="flex-1 rounded-full bg-pop font-bold text-pop-ink shadow-[0_6px_20px_rgba(183,240,74,0.3)] hover:bg-pop-dark"
+                className="flex-1 rounded-full bg-forest font-bold text-white shadow-[0_6px_20px_rgba(47,74,58,0.3)] hover:bg-accent-dark"
                 disabled={!canApprove}
                 onClick={() =>
                   onApprove({
@@ -192,20 +199,21 @@ export function ApprovalCard({
               >
                 {isApproving ? (
                   <>
-                    <Loader2 className="size-4 animate-spin" aria-hidden /> Placing…
+                    <Loader2 className="size-4 animate-spin" aria-hidden />{" "}
+                    Placing…
                   </>
                 ) : (
                   <>
-                    <ShieldCheck className="size-4" aria-hidden /> Approve &amp; place
-                    order · {formatPrice(preview.total)}
+                    <ShieldCheck className="size-4" aria-hidden /> Approve &amp;
+                    place order · {formatPrice(preview.total)}
                   </>
                 )}
               </Button>
             </div>
             <p
               className={cn(
-                "pt-2.5 text-center text-[11.5px] text-white/40",
-                expired && "font-semibold text-red-300",
+                "pt-2.5 text-center text-[11.5px] text-muted-foreground",
+                expired && "font-semibold text-[#b3261e]",
               )}
             >
               {expired

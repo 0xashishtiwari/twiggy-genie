@@ -11,7 +11,11 @@ const ease = [0.22, 1, 0.36, 1] as const;
  * Uses the shared branded AppLoader; the curtain slides up to reveal
  * the page. Skipped entirely for reduced-motion users.
  */
-export function OpeningIntro({ tone = "app" }: { tone?: "app" | "ivory" }) {
+export function OpeningIntro({
+  tone: _tone = "app",
+}: {
+  tone?: "app" | "ivory";
+}) {
   const reduceMotion = useReducedMotion();
   const [visible, setVisible] = useState(true);
 
@@ -43,7 +47,7 @@ export function OpeningIntro({ tone = "app" }: { tone?: "app" | "ivory" }) {
           className="fixed inset-0 z-[100]"
           aria-hidden
         >
-          <AppLoader tone={tone === "ivory" ? "ivory" : "dark"} className="h-full" />
+          <AppLoader tone="ivory" className="h-full" />
         </motion.div>
       ) : null}
     </AnimatePresence>

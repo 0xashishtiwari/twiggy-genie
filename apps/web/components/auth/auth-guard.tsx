@@ -5,13 +5,17 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/store/auth-context";
 import { AppLoader } from "@/components/ui/app-loader";
 
-export function AuthLoadingScreen({ label = "Welcome back" }: { label?: string }) {
+export function AuthLoadingScreen({
+  label = "Welcome back",
+}: {
+  label?: string;
+}) {
   // Fixed overlay: this screen renders inside the auth page shell's
   // centered column, which would otherwise squeeze the loader into a
   // narrow strip instead of covering the viewport.
   return (
     <div className="fixed inset-0 z-[100]">
-      <AppLoader label={label} className="h-full" />
+      <AppLoader label={label} tone="ivory" className="h-full" />
     </div>
   );
 }

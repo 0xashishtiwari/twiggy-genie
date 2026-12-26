@@ -13,9 +13,9 @@
   --color-surface: #ffffff;
   --color-foreground: #252525;
   --color-muted-foreground: #888780;
-  --color-accent: #2e6b4f;
-  --color-accent-dark: #1e4d37;
-  --color-accent-soft: #e7f0e9;
+  --color-accent: #2f4a3a;
+  --color-accent-dark: #26352b;
+  --color-accent-soft: #e8ede3;
   --color-border: #ecebe7;
   --color-muted: #f4f3f0;
   --color-muted-dark: #e9e8e3;
@@ -29,17 +29,9 @@
 
   /* Chat palette: warm paper, deep leaf green, terracotta spice */
   --color-cream: #fffdf7;
-  --color-chat-bg: #10150f;
+  --color-chat-bg: #f4f1e9;
   --color-spice: #c25e1e;
   --color-spice-soft: #f9ecdf;
-
-  /* Dashboard dark theme: deep ink-green surfaces, electric lime pop */
-  --color-ink: #0b100d;
-  --color-panel: #121915;
-  --color-card-dark: #182019;
-  --color-pop: #b7f04a;
-  --color-pop-dark: #8fd41e;
-  --color-pop-ink: #131a08;
 
   --font-sans: var(--font-geist-sans), ui-sans-system, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -51,7 +43,8 @@
   --shadow-soft: 0 2px 20px rgba(38, 53, 43, 0.06);
   --shadow-lift: 0 10px 36px rgba(38, 53, 43, 0.1);
   --shadow-pop: 0 18px 52px rgba(38, 53, 43, 0.16);
-  --shadow-composer: 0 12px 40px rgba(38, 53, 43, 0.12), 0 2px 8px rgba(38, 53, 43, 0.06);
+  --shadow-composer:
+    0 12px 40px rgba(38, 53, 43, 0.12), 0 2px 8px rgba(38, 53, 43, 0.06);
 
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
 
@@ -118,20 +111,31 @@ body {
   display: none;
 }
 
-/* Chat canvas: deep ink with a faint lime glow at the top and a
-   subtle dot grid. Colours come from the theme tokens above. */
+/* Chat canvas: warm ivory paper with a faint sage glow at the top
+   and a subtle dot grid — the same editorial palette as the landing
+   page, used across chat, orders and settings. */
 .chat-bg {
-  background-color: #10150f;
+  background-color: var(--color-chat-bg);
   background-image:
-    radial-gradient(ellipse 65% 320px at 50% -70px, rgba(183, 240, 74, 0.1), transparent 70%),
-    radial-gradient(circle, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: auto, 26px 26px;
+    radial-gradient(
+      ellipse 70% 340px at 50% -60px,
+      rgba(165, 173, 150, 0.3),
+      transparent 70%
+    ),
+    radial-gradient(circle, rgba(38, 53, 43, 0.07) 1px, transparent 1px);
+  background-size:
+    auto,
+    26px 26px;
 }
 
-/* Fallback texture for artwork areas without a real image (dark theme). */
+/* Fallback texture for artwork areas without a real image. */
 .card-texture {
-  background-color: #1b241c;
-  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-color: var(--color-accent-soft);
+  background-image: radial-gradient(
+    circle,
+    rgba(47, 74, 58, 0.13) 1px,
+    transparent 1px
+  );
   background-size: 18px 18px;
 }
 

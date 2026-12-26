@@ -61,28 +61,28 @@ const WELCOME_CARDS: WelcomeCard[] = [
     label: "Paneer under ₹300",
     hint: "Veg favourites that stay light on the pocket",
     prompt: "Find me good paneer dishes under ₹300",
-    tileClass: "bg-pop/15 text-pop",
+    tileClass: "bg-accent-soft text-accent",
   },
   {
     icon: Sprout,
     label: "Healthy lunch",
     hint: "Fresh, light picks for the middle of your day",
     prompt: "Something healthy for lunch",
-    tileClass: "bg-pop/15 text-pop",
+    tileClass: "bg-accent-soft text-accent",
   },
   {
     icon: Pizza,
     label: "Biryani for two",
     hint: "Comfort food, sized right for sharing",
     prompt: "Biryani for two please",
-    tileClass: "bg-orange-400/15 text-orange-300",
+    tileClass: "bg-orange-400/15 text-[#b45a1b]",
   },
   {
     icon: CakeSlice,
     label: "Something sweet",
     hint: "Desserts and treats to finish on a high",
     prompt: "I want something sweet",
-    tileClass: "bg-orange-400/15 text-orange-300",
+    tileClass: "bg-orange-400/15 text-[#b45a1b]",
   },
 ];
 
@@ -177,37 +177,37 @@ export function ChatArea({
           <div className="mx-auto flex min-h-full w-full max-w-[880px] flex-col px-4 pb-8 pt-6 sm:px-6 sm:pt-8">
             {isLoadingData ? (
               <div className="space-y-5 pt-4" aria-label="Loading">
-                <Skeleton className="h-9 w-64 bg-white/[0.07]" />
-                <Skeleton className="h-4 w-96 max-w-full bg-white/[0.07]" />
+                <Skeleton className="h-9 w-64 bg-muted" />
+                <Skeleton className="h-4 w-96 max-w-full bg-muted" />
                 <div className="flex gap-3 pt-3">
-                  <Skeleton className="size-10 shrink-0 rounded-full bg-white/[0.07]" />
+                  <Skeleton className="size-10 shrink-0 rounded-full bg-muted" />
                   <div className="flex-1 space-y-2.5">
-                    <Skeleton className="h-4 w-3/4 bg-white/[0.07]" />
-                    <Skeleton className="h-4 w-1/2 bg-white/[0.07]" />
+                    <Skeleton className="h-4 w-3/4 bg-muted" />
+                    <Skeleton className="h-4 w-1/2 bg-muted" />
                   </div>
                 </div>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(min(210px,100%),1fr))] gap-3 pt-2">
-                  <Skeleton className="h-56 rounded-[22px] bg-white/[0.07]" />
-                  <Skeleton className="h-56 rounded-[22px] bg-white/[0.07]" />
-                  <Skeleton className="h-56 rounded-[22px] bg-white/[0.07]" />
+                  <Skeleton className="h-56 rounded-[22px] bg-muted" />
+                  <Skeleton className="h-56 rounded-[22px] bg-muted" />
+                  <Skeleton className="h-56 rounded-[22px] bg-muted" />
                 </div>
               </div>
             ) : catalogueError ? (
               <div className="mx-auto flex max-w-[460px] flex-1 flex-col items-center justify-center py-16 text-center">
-                <span className="flex size-14 items-center justify-center rounded-full border border-red-400/25 bg-red-500/10 text-red-300">
+                <span className="flex size-14 items-center justify-center rounded-full border border-red-400/25 bg-red-500/10 text-[#b3261e]">
                   <X className="size-6" aria-hidden />
                 </span>
-                <h1 className="pt-5 text-[26px] font-extrabold tracking-tight text-white">
+                <h1 className="pt-5 text-[26px] font-extrabold tracking-tight text-foreground">
                   We couldn&apos;t load the menu
                 </h1>
-                <p className="pt-2 text-[14px] leading-relaxed text-white/50">
+                <p className="pt-2 text-[14px] leading-relaxed text-muted-foreground">
                   {catalogueError} Check that the API is running, then try
                   again.
                 </p>
                 {onRetryCatalogue ? (
                   <Button
                     onClick={onRetryCatalogue}
-                    className="mt-6 rounded-full bg-pop font-bold text-pop-ink hover:bg-pop-dark"
+                    className="mt-6 rounded-full bg-forest font-bold text-white hover:bg-accent-dark"
                   >
                     Retry
                   </Button>
@@ -220,17 +220,17 @@ export function ChatArea({
                 transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                 className="flex flex-1 flex-col items-center justify-center py-8"
               >
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-pop/25 bg-pop/10 px-3.5 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.14em] text-pop">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft/70 px-3.5 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.14em] text-accent">
                   <Sparkles className="size-3.5" aria-hidden />
                   Your AI food concierge
                 </span>
-                <h1 className="max-w-[560px] pt-5 text-center text-[34px] font-extrabold leading-[1.12] tracking-tight text-white sm:text-[44px]">
+                <h1 className="max-w-[560px] pt-5 text-center text-[34px] font-extrabold leading-[1.12] tracking-tight text-foreground sm:text-[44px]">
                   {greetingByTime()},{" "}
-                  <span className="font-serif font-semibold italic text-pop">
+                  <span className="font-serif font-semibold italic text-accent">
                     {firstName}
                   </span>
                 </h1>
-                <p className="max-w-[520px] pt-3 text-center text-[15.5px] leading-relaxed text-white/50">
+                <p className="max-w-[520px] pt-3 text-center text-[15.5px] leading-relaxed text-muted-foreground">
                   Name a craving, a budget or a mood. I&apos;ll search live
                   menus, shortlist the best matches and build your cart —
                   nothing is ordered without your approval.
@@ -249,7 +249,7 @@ export function ChatArea({
                         ease: [0.22, 1, 0.36, 1],
                       }}
                       onClick={() => onSend(card.prompt)}
-                      className="group relative cursor-pointer rounded-[24px] border border-white/[0.08] bg-card-dark p-4.5 text-left shadow-[0_10px_30px_rgba(0,0,0,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:border-pop/40 active:scale-[0.99]"
+                      className="group relative cursor-pointer rounded-[24px] border border-border bg-surface p-4.5 text-left shadow-[0_10px_30px_rgba(38,53,43,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 active:scale-[0.99]"
                     >
                       <span
                         className={cn(
@@ -260,13 +260,13 @@ export function ChatArea({
                         <card.icon className="size-5" aria-hidden />
                       </span>
                       <ArrowUpRight
-                        className="absolute right-4 top-4 size-4 text-pop opacity-0 transition-all duration-200 group-hover:opacity-100"
+                        className="absolute right-4 top-4 size-4 text-accent opacity-0 transition-all duration-200 group-hover:opacity-100"
                         aria-hidden
                       />
-                      <span className="block pt-3 text-[15px] font-bold tracking-tight text-white">
+                      <span className="block pt-3 text-[15px] font-bold tracking-tight text-foreground">
                         {card.label}
                       </span>
-                      <span className="block pt-0.5 text-[13px] leading-relaxed text-white/45">
+                      <span className="block pt-0.5 text-[13px] leading-relaxed text-muted-foreground">
                         {card.hint}
                       </span>
                     </motion.button>
@@ -277,12 +277,9 @@ export function ChatArea({
                   {TRUST_POINTS.map((point) => (
                     <span
                       key={point.label}
-                      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/45"
+                      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground"
                     >
-                      <point.icon
-                        className="size-4 text-pop"
-                        aria-hidden
-                      />
+                      <point.icon className="size-4 text-accent" aria-hidden />
                       {point.label}
                     </span>
                   ))}
@@ -294,16 +291,20 @@ export function ChatArea({
                   {messages.map((message, index) => {
                     const prev = messages[index - 1];
                     const showDivider =
-                      !prev || dayLabel(prev.createdAt) !== dayLabel(message.createdAt);
+                      !prev ||
+                      dayLabel(prev.createdAt) !== dayLabel(message.createdAt);
                     return (
                       <Fragment key={message.id}>
                         {showDivider ? (
-                          <div className="flex items-center gap-3 pt-1" aria-hidden>
-                            <span className="h-px flex-1 bg-white/10" />
-                            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/35">
+                          <div
+                            className="flex items-center gap-3 pt-1"
+                            aria-hidden
+                          >
+                            <span className="h-px flex-1 bg-muted-dark" />
+                            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground/80">
                               {dayLabel(message.createdAt)}
                             </span>
-                            <span className="h-px flex-1 bg-white/10" />
+                            <span className="h-px flex-1 bg-muted-dark" />
                           </div>
                         ) : null}
                         <MessageBubble
@@ -338,7 +339,7 @@ export function ChatArea({
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               onClick={jumpToLatest}
               aria-label="Scroll to latest message"
-              className="absolute bottom-4 left-1/2 z-10 flex size-11 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full bg-pop text-pop-ink shadow-[0_8px_24px_rgba(183,240,74,0.35)] ring-4 ring-[#10150f] transition hover:bg-pop-dark active:scale-95"
+              className="absolute bottom-4 left-1/2 z-10 flex size-11 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full bg-forest text-white shadow-[0_8px_24px_rgba(47,74,58,0.35)] ring-4 ring-ivory transition hover:bg-accent-dark active:scale-95"
             >
               <ArrowDown className="size-5" aria-hidden />
             </motion.button>

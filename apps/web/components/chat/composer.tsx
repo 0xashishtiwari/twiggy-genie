@@ -20,6 +20,7 @@ interface ComposerProps {
 }
 
 const QUICK_PROMPTS = [
+  { label: "My usual", prompt: "my usual" },
   { label: "Popular dishes", prompt: "Show me your most popular dishes" },
   { label: "Under ₹300", prompt: "Find me good dishes under ₹300" },
   { label: "Healthy lunch", prompt: "Something healthy for lunch" },
@@ -69,8 +70,8 @@ export function Composer({ onSend, disabled = false, onStop }: ComposerProps) {
     <form onSubmit={submit} className="w-full" noValidate>
       <div
         className={cn(
-          "rounded-[28px] border border-white/10 bg-[#171e18]/95 shadow-[0_16px_44px_rgba(0,0,0,0.45)] backdrop-blur transition-all duration-200",
-          "focus-within:border-pop/50 focus-within:ring-4 focus-within:ring-pop/[0.12]",
+          "rounded-[28px] border border-border bg-surface shadow-[0_16px_44px_rgba(38,53,43,0.45)] backdrop-blur transition-all duration-200",
+          "focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/[0.12]",
           disabled && "opacity-90",
         )}
       >
@@ -90,15 +91,15 @@ export function Composer({ onSend, disabled = false, onStop }: ComposerProps) {
               void submit();
             }
           }}
-          className="max-h-[160px] w-full resize-none bg-transparent px-5 pb-1 pt-4 text-[15.5px] leading-relaxed text-white outline-none placeholder:text-white/35 disabled:opacity-60"
+          className="max-h-[160px] w-full resize-none bg-transparent px-5 pb-1 pt-4 text-[15.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/80 disabled:opacity-60"
         />
 
         <div className="flex items-center gap-2 px-3 pb-3 pt-1.5">
-          <span className="hidden items-center gap-1.5 rounded-full bg-pop/15 px-3 py-1.5 text-[11.5px] font-bold text-pop sm:inline-flex">
+          <span className="hidden items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-[11.5px] font-bold text-accent sm:inline-flex">
             <Sparkles className="size-3.5" aria-hidden />
             Genie
           </span>
-          <span className="hidden text-[11.5px] text-white/35 md:inline">
+          <span className="hidden text-[11.5px] text-muted-foreground/80 md:inline">
             Enter to send · Shift + Enter for a new line
           </span>
 
@@ -120,8 +121,8 @@ export function Composer({ onSend, disabled = false, onStop }: ComposerProps) {
                 className={cn(
                   "flex size-11 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-95 cursor-pointer",
                   canSend
-                    ? "bg-pop text-pop-ink shadow-[0_4px_18px_rgba(183,240,74,0.4)] hover:bg-pop-dark"
-                    : "cursor-not-allowed bg-white/[0.08] text-white/30",
+                    ? "bg-forest text-white shadow-[0_4px_18px_rgba(47,74,58,0.4)] hover:bg-accent-dark"
+                    : "cursor-not-allowed bg-muted text-muted-foreground/70",
                 )}
               >
                 <ArrowUp className="size-5" aria-hidden />
@@ -138,7 +139,7 @@ export function Composer({ onSend, disabled = false, onStop }: ComposerProps) {
             type="button"
             disabled={disabled}
             onClick={() => onSend(chip.prompt)}
-            className="shrink-0 cursor-pointer rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-[12px] font-medium text-white/60 backdrop-blur-sm transition-all duration-200 hover:border-pop/50 hover:bg-pop/10 hover:text-pop active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+            className="shrink-0 cursor-pointer rounded-full border border-border bg-muted px-3.5 py-1.5 text-[12px] font-medium text-muted-foreground backdrop-blur-sm transition-all duration-200 hover:border-accent/50 hover:bg-accent-soft/70 hover:text-accent active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {chip.label}
           </button>
@@ -146,11 +147,11 @@ export function Composer({ onSend, disabled = false, onStop }: ComposerProps) {
       </div>
 
       {errors.message ? (
-        <p className="pt-2 pl-2 text-[12px] font-medium text-red-300">
+        <p className="pt-2 pl-2 text-[12px] font-medium text-[#b3261e]">
           {errors.message.message}
         </p>
       ) : (
-        <p className="pt-2.5 text-center text-[11.5px] text-white/30">
+        <p className="pt-2.5 text-center text-[11.5px] text-muted-foreground/70">
           Genie can make mistakes. Always review your order before confirming.
         </p>
       )}

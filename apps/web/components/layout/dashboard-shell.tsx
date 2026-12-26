@@ -11,13 +11,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Menu,
-  Plus,
-  ShieldCheck,
-  ShoppingBag,
-  Sparkles,
-} from "lucide-react";
+import { Menu, Plus, ShieldCheck, ShoppingBag, Sparkles } from "lucide-react";
 import type { Conversation, Dish, Order, Restaurant } from "@/lib/types";
 import { fetchDishes, fetchRestaurants } from "@/lib/api/catalogue";
 import { getApiErrorMessage } from "@/lib/api/errors";
@@ -199,6 +193,40 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     setCartOpen(true);
   };
 
+  // Preference memory shortcut: latest order at the most frequently
+  // ordered restaurant (mirrors the backend "usual" rule).
+  const usual = useMemo(() => {
+    const past = app.orders.filter((o) => o.status !== "CANCELLED");
+    if (past.length === 0) return null;
+    const counts = new Map<string, number>();
+    for (const order of past) {
+      counts.set(order.restaurantId, (counts.get(order.restaurantId) ?? 0) + 1);
+    }
+    let favouriteId = past[0]!.restaurantId;
+    let favouriteCount = 0;
+    for (const order of past) {
+      const n = counts.get(order.restaurantId) ?? 0;
+      if (n > favouriteCount) {
+        favouriteId = order.restaurantId;
+        favouriteCount = n;
+      }
+    }
+    const latest = past.find((o) => o.restaurantId === favouriteId);
+    if (!latest || latest.items.length === 0) return null;
+    return {
+      restaurantName: latest.restaurantName,
+      itemsLabel: latest.items
+        .map((item) => `${item.quantity} × ${item.name}`)
+        .join(", "),
+    };
+  }, [app.orders]);
+
+  const handleUsual = () => {
+    setSidebarOpen(false);
+    if (view !== "chat") router.push("/chat");
+    void chat.sendMessage("my usual");
+  };
+
   const handleLogout = () => {
     setSidebarOpen(false);
     void auth.logout().finally(() => {
@@ -212,6 +240,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     view,
     userName: auth.user?.user.name ?? "",
     userEmail: auth.user?.user.email ?? "",
+    usual,
+    onUsual: handleUsual,
     onNewChat: handleNewChat,
     onSelectConversation: handleSelectConversation,
     onNavigate: handleNavigate,
@@ -272,16 +302,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <DashboardContext.Provider value={dashboardValue}>
-      <div
-        className={cn(
-          "flex h-dvh overflow-hidden",
-          view === "chat" ? "bg-ink" : "bg-background",
-        )}
-      >
+      <div className="flex h-dvh overflow-hidden bg-ivory">
         <OpeningIntro tone="app" />
         {/* Desktop sidebar */}
         <aside className="hidden w-[272px] shrink-0 lg:block">
-          <div className="m-3 mr-0 h-[calc(100dvh-24px)] overflow-hidden rounded-panel border border-white/[0.08] bg-panel shadow-[0_16px_44px_rgba(0,0,0,0.4)]">
+          <div className="m-3 mr-0 h-[calc(100dvh-24px)] overflow-hidden rounded-panel border border-border bg-surface shadow-[0_16px_44px_rgba(38,53,43,0.4)]">
             <SidebarContent {...sidebarProps} />
           </div>
         </aside>
@@ -289,26 +314,26 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         {/* Center */}
         <main className="flex min-w-0 flex-1 flex-col">
           {/* Mobile and tablet top bar */}
-          <header className="flex items-center gap-3 bg-ink px-4 pb-3 pt-4 lg:hidden">
+          <header className="flex items-center gap-3 bg-ivory px-4 pb-3 pt-4 lg:hidden">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open menu"
-              className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white transition hover:bg-white/10 cursor-pointer"
+              className="flex size-10 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-soft transition hover:bg-muted cursor-pointer"
             >
               <Menu className="size-[18px]" aria-hidden />
             </button>
             <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-[11px] bg-pop text-pop-ink shadow-[0_4px_14px_rgba(183,240,74,0.35)]">
+              <span className="flex size-8 items-center justify-center rounded-[11px] bg-forest text-white shadow-[0_4px_14px_rgba(47,74,58,0.35)]">
                 <Sparkles className="size-4" aria-hidden />
               </span>
-              <span className="text-[15px] font-extrabold tracking-tight text-white">
-                Twiggy<span className="text-pop">Genie</span>
+              <span className="text-[15px] font-extrabold tracking-tight text-foreground">
+                Twiggy<span className="text-accent">Genie</span>
               </span>
             </div>
             <div className="ml-auto flex items-center gap-2">
               {view === "chat" && selectedRestaurant ? (
-                <span className="hidden max-w-[150px] items-center gap-1.5 truncate rounded-full bg-pop/15 px-3 py-1.5 text-[12px] font-semibold text-pop min-[480px]:inline-flex">
+                <span className="hidden max-w-[150px] items-center gap-1.5 truncate rounded-full bg-accent-soft px-3 py-1.5 text-[12px] font-semibold text-accent min-[480px]:inline-flex">
                   {selectedRestaurant.name}
                 </span>
               ) : null}
@@ -318,7 +343,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 aria-label={
                   count > 0 ? `Open cart, ${count} items` : "Open cart"
                 }
-                className="relative flex size-10 items-center justify-center rounded-full bg-pop text-pop-ink shadow-[0_4px_16px_rgba(183,240,74,0.35)] transition hover:bg-pop-dark cursor-pointer xl:hidden"
+                className="relative flex size-10 items-center justify-center rounded-full bg-forest text-white shadow-[0_4px_16px_rgba(47,74,58,0.35)] transition hover:bg-accent-dark cursor-pointer xl:hidden"
               >
                 <ShoppingBag className="size-[18px]" aria-hidden />
                 {count > 0 ? (
@@ -327,7 +352,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     initial={{ scale: 0.6 }}
                     animate={{ scale: 1 }}
                     transition={{ type: "spring", stiffness: 500, damping: 22 }}
-                    className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-pop-ink text-[10px] font-extrabold text-pop ring-2 ring-ink"
+                    className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-accent-soft text-[10px] font-extrabold text-accent ring-2 ring-ivory"
                   >
                     {count}
                   </motion.span>
@@ -340,13 +365,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           {view === "chat" ? (
             <div className="hidden items-center gap-3.5 px-7 pb-2 pt-5 lg:flex">
               <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-pop text-pop-ink shadow-[0_4px_16px_rgba(183,240,74,0.35)] ring-2 ring-white/10"
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-forest text-white shadow-[0_4px_16px_rgba(47,74,58,0.35)] ring-2 ring-border"
                 aria-hidden
               >
                 <Sparkles className="size-[18px]" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[15px] font-bold tracking-tight text-white">
+                <p className="truncate text-[15px] font-bold tracking-tight text-foreground">
                   {chat.activeConversationId === "new"
                     ? "New conversation"
                     : (chat.conversations.find(
@@ -354,8 +379,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                       )?.title ?? "Conversation")}
                 </p>
                 {selectedRestaurant ? (
-                  <p className="flex items-center gap-1.5 pt-0.5 text-[12px] text-white/50">
-                    <span className="inline-flex max-w-[320px] items-center gap-1.5 truncate rounded-full bg-pop/15 px-2.5 py-1 font-semibold text-pop">
+                  <p className="flex items-center gap-1.5 pt-0.5 text-[12px] text-muted-foreground">
+                    <span className="inline-flex max-w-[320px] items-center gap-1.5 truncate rounded-full bg-accent-soft px-2.5 py-1 font-semibold text-accent">
                       <ShoppingBag className="size-3 shrink-0" aria-hidden />
                       <span className="truncate">
                         Ordering from {selectedRestaurant.name}
@@ -366,8 +391,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     </span>
                   </p>
                 ) : (
-                  <p className="flex items-center gap-1.5 pt-0.5 text-[12px] text-white/45">
-                    <ShieldCheck className="size-3.5 shrink-0 text-pop" aria-hidden />
+                  <p className="flex items-center gap-1.5 pt-0.5 text-[12px] text-muted-foreground">
+                    <ShieldCheck
+                      className="size-3.5 shrink-0 text-accent"
+                      aria-hidden
+                    />
                     Genie finds it, you approve it. Nothing is ordered
                     automatically.
                   </p>
@@ -377,7 +405,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={handleNewChat}
-                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-4 text-[13px] font-semibold text-white transition hover:border-pop/50 hover:bg-pop/10 hover:text-pop active:scale-[0.98]"
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-[13px] font-semibold text-foreground shadow-soft transition hover:border-accent/50 hover:bg-accent-soft/70 hover:text-accent-dark active:scale-[0.98]"
                 >
                   <Plus className="size-4" aria-hidden />
                   New chat
@@ -388,7 +416,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   aria-label={
                     count > 0 ? `Open cart, ${count} items` : "Open cart"
                   }
-                  className="relative flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white transition hover:bg-white/10 cursor-pointer xl:hidden"
+                  className="relative flex size-10 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-soft transition hover:bg-muted cursor-pointer xl:hidden"
                 >
                   <ShoppingBag className="size-[18px]" aria-hidden />
                   {count > 0 ? (
@@ -396,7 +424,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                       key={count}
                       initial={{ scale: 0.6 }}
                       animate={{ scale: 1 }}
-                      className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-pop text-[10px] font-extrabold text-pop-ink ring-2 ring-panel"
+                      className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-forest text-[10px] font-extrabold text-white ring-2 ring-surface"
                     >
                       {count}
                     </motion.span>
@@ -411,7 +439,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               className={cn(
                 "h-full",
                 view === "chat" &&
-                  "lg:mx-3 lg:mb-3 lg:mt-2 lg:overflow-hidden lg:rounded-panel lg:border lg:border-white/[0.08] lg:bg-chat-bg lg:shadow-[0_16px_44px_rgba(0,0,0,0.35)]",
+                  "lg:mx-3 lg:mb-3 lg:mt-2 lg:overflow-hidden lg:rounded-panel lg:border lg:border-border lg:bg-chat-bg lg:shadow-[0_16px_44px_rgba(38,53,43,0.35)]",
               )}
             >
               {children}
@@ -421,7 +449,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
         {/* Desktop cart */}
         <aside className="hidden w-[352px] shrink-0 xl:block">
-          <div className="m-3 ml-0 h-[calc(100dvh-24px)] overflow-hidden rounded-panel border border-white/[0.08] bg-panel shadow-[0_16px_44px_rgba(0,0,0,0.4)]">
+          <div className="m-3 ml-0 h-[calc(100dvh-24px)] overflow-hidden rounded-panel border border-border bg-surface shadow-[0_16px_44px_rgba(38,53,43,0.4)]">
             <CartPanel {...cartProps} />
           </div>
         </aside>
@@ -442,7 +470,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 animate={{ x: 0 }}
                 exit={{ x: "-100%" }}
                 transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                className="fixed inset-y-0 left-0 z-50 m-2 w-[288px] max-w-[86vw] overflow-hidden rounded-panel border border-white/10 bg-panel shadow-[0_20px_60px_rgba(0,0,0,0.6)] lg:hidden"
+                className="fixed inset-y-0 left-0 z-50 m-2 w-[288px] max-w-[86vw] overflow-hidden rounded-panel border border-border bg-surface shadow-[0_20px_60px_rgba(38,53,43,0.6)] lg:hidden"
                 role="dialog"
                 aria-label="Menu"
               >
@@ -468,7 +496,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 animate={{ x: 0 }}
                 exit={{ x: "100%" }}
                 transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                className="fixed inset-y-0 right-0 z-50 m-2 w-[360px] max-w-[92vw] overflow-hidden rounded-panel border border-white/10 bg-panel shadow-[0_20px_60px_rgba(0,0,0,0.6)] xl:hidden"
+                className="fixed inset-y-0 right-0 z-50 m-2 w-[360px] max-w-[92vw] overflow-hidden rounded-panel border border-border bg-surface shadow-[0_20px_60px_rgba(38,53,43,0.6)] xl:hidden"
                 role="dialog"
                 aria-label="Your cart"
               >
