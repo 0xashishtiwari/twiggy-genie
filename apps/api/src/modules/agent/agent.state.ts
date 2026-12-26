@@ -4,6 +4,7 @@ import type {
   CartSnapshotFacts,
   IntentExtraction,
   PendingPreviewFacts,
+  RecommendedDishFacts,
   ToolTraceEntry,
   UsualFacts,
 } from "./agent.types";
@@ -130,9 +131,40 @@ export const AgentState = Annotation.Root({
     reducer: replace,
     default: () => null,
   }),
-  /** Preference memory for this turn (recomputed per turn in
-   * validate-context; null when no past orders or not needed). */
+  /** Preference memory for this turn (loaded by the context loader;
+   * null when there are no past orders). */
   usualFacts: Annotation<UsualFacts | null>({
+    reducer: replace,
+    default: () => null,
+  }),
+  /** Permanent-profile fields loaded by the context-loader node,
+   * kept separate from per-request effective constraints. */
+  profileAllergens: Annotation<string[]>({
+    reducer: replace,
+    default: () => [],
+  }),
+  profileCity: Annotation<string | null>({
+    reducer: replace,
+    default: () => null,
+  }),
+  /** Set when trusted context (profile) could not be loaded; the
+   * policy node turns this into an error outcome. */
+  contextError: Annotation<string | null>({
+    reducer: replace,
+    default: () => null,
+  }),
+  /** Dishes actually shown last discovery/menu turn, in shown order. */
+  lastRecommendedDishes: Annotation<RecommendedDishFacts[]>({
+    reducer: replace,
+    default: () => [],
+  }),
+  /** Last discovery query/constraints, so follow-up refinements
+   * ("cheaper ones", "show more") refine instead of restarting. */
+  lastDishQuery: Annotation<string | null>({
+    reducer: replace,
+    default: () => null,
+  }),
+  lastMaxPricePerItem: Annotation<number | null>({
     reducer: replace,
     default: () => null,
   }),

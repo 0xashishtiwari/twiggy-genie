@@ -1,7 +1,7 @@
 import { AIMessage } from "@langchain/core/messages";
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { AgentStateType } from "../agent.state";
-import type { PendingPreviewFacts } from "../agent.types";
+import { runtimeFromConfig, type PendingPreviewFacts } from "../agent.types";
 import { safeWriter } from "./tool-execution.node";
 
 /** Deterministic preview summary — numbers come verbatim from the backend preview. */
@@ -238,13 +238,13 @@ export function templateResponse(state: AgentStateType): string {
 }
 
 /**
- * Final user-facing message, always the deterministic template built
- * from backend facts. An LLM phrasing pass used to run here as a
- * second sequential Gemini round-trip after tool execution, which
- * dominated turn latency while adding no factual value (prices,
- * counts and statuses come from the backend either way); removing
- * it makes the reply instant once tools finish. Numbers stay exact
- * because every value is templated from state.
+ * Final user-facing message built from backend facts. The base text
+ * is always the deterministic template (exact numbers, instant);
+ * recommendation outcomes additionally get a time-capped LLM
+ * phrasing pass when configured, falling back to the template.
+ * Everything else (greetings, identity, cart/order confirmations,
+ * clarifications, errors) uses the template directly — a phrasing
+ * round-trip there adds latency without adding information.
  */
 /** Splits text into word-plus-trailing-space chunks whose
  * concatenation is exactly the original (streaming preserves it). */
@@ -262,9 +262,35 @@ function streamChunks(text: string): string[] {
  */
 export async function responseNode(
   state: AgentStateType,
-  _config?: RunnableConfig,
+  config?: RunnableConfig,
 ): Promise<Partial<AgentStateType>> {
   let text = templateResponse(state);
+
+  // Conditional phrasing pass: only recommendation outcomes benefit
+  // from natural LLM wording ("why this dish fits you"). Everywhere
+  // else the deterministic template is instant and exact. The call
+  // is time-capped in the LLM layer and falls back to the template.
+  const { agentLlm } = runtimeFromConfig(config);
+  if (
+    agentLlm !== null &&
+    (state.turnOutcome === "dishes_found" ||
+      state.turnOutcome === "restaurants_found")
+  ) {
+    try {
+      const factsJson = JSON.stringify({
+        outcome: state.turnOutcome,
+        facts: state.turnFacts,
+        profileDiet: state.profileDiet,
+        allergens: state.effectiveAllergens,
+      });
+      const generated = await agentLlm.generateResponse({ factsJson });
+      if (generated !== null && generated.trim().length > 0) {
+        text = generated.trim().slice(0, 4000);
+      }
+    } catch {
+      // keep template text
+    }
+  }
   // Preference memory nudge: on general conversation turns, remind
   // the user of their usual so it is one tap/word away.
   const usual = state.usualFacts;

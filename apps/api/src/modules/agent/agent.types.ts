@@ -69,6 +69,13 @@ export const intentExtractionSchema = z.object({
   cartOperation: z.enum(["add", "remove", "clear", "set_quantity"]).optional(),
   /** For PREFERENCE_UPDATE / profile merges. */
   diet: z.enum(["veg", "nonveg", "jain", "eggetarian"]).optional(),
+  /** One-line plain-language goal summary (logging/observability only;
+   * never executed from). */
+  userGoal: z.string().trim().min(1).max(200).optional(),
+  /** Dish ids the user has already been shown and does not want repeated
+   * ("show me more"). Set deterministically by the understanding node
+   * from conversation state, never invented by the LLM. */
+  excludeDishIds: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
   /** User asked for Jain food in this request (search constraint). */
   jainOnly: z.boolean().optional(),
   budget: z.number().int().min(0).max(100_000).optional(),
@@ -126,6 +133,16 @@ export interface UsualFacts {
   /** How many past orders were placed at this restaurant. */
   orderCount: number;
   lastOrderedAt: string;
+}
+
+/** A dish actually shown to the user (recommendations/menu), in shown
+ * order, so follow-ups ("the second one", "cheaper ones") resolve to
+ * structured ids and prices instead of guessing from text. */
+export interface RecommendedDishFacts {
+  dishId: string;
+  dishName: string;
+  restaurantName: string;
+  price: number;
 }
 
 export interface ToolTraceEntry {

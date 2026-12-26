@@ -1,6 +1,5 @@
 import type { RunnableConfig } from "@langchain/core/runnables";
-import * as userService from "../../users/user.service";
-import type { UsualFacts } from "../agent.types";
+import type { IntentExtraction, UsualFacts } from "../agent.types";
 import { loadUsualFacts } from "../services/usual.service";
 import type { AgentStateType } from "../agent.state";
 import { messageText } from "./understand-request.node";
@@ -42,10 +41,12 @@ function lastUserText(state: AgentStateType): string {
 }
 
 /**
- * Loads the authenticated user's profile and merges it with the
- * extracted intent. The profile is the source of truth for diet,
- * allergens and city: user-stated avoid-allergens are unioned in,
- * never replacing the profile list.
+ * Deterministic policy node: validates the proposed intent against
+ * trusted backend state loaded by the context loader. The profile
+ * is the source of truth for diet, allergens and city: user-stated
+ * avoid-allergens are unioned in, never replacing the profile list.
+ * The LLM cannot override these rules, and any dishId it proposes
+ * that is not a real id from conversation state is dropped.
  *
  * Clarification is reserved for genuinely missing essentials on
  * food/cart/order actions. Conversational intents (greetings,
@@ -55,19 +56,7 @@ export async function validateContextNode(
   state: AgentStateType,
   _config?: RunnableConfig,
 ): Promise<Partial<AgentStateType>> {
-  let profileDiet: string;
-  let profileAllergens: string[];
-  let profileCity: string;
-  let profileLatitude: number | null;
-  let profileLongitude: number | null;
-  try {
-    const me = await userService.getMe(state.userId);
-    profileDiet = me.profile.diet;
-    profileAllergens = me.profile.allergens;
-    profileCity = me.profile.city;
-    profileLatitude = me.profile.latitude;
-    profileLongitude = me.profile.longitude;
-  } catch {
+  if (state.contextError !== null) {
     return {
       errorMessage:
         "I couldn't load your profile, so I can't check your diet and allergen preferences. Please try again.",
@@ -79,12 +68,12 @@ export async function validateContextNode(
   const intent = state.intent;
   const effectiveAllergens = [
     ...new Set(
-      [...profileAllergens, ...(intent?.allergensToAvoid ?? [])].map((a) =>
-        a.toLowerCase(),
+      [...state.profileAllergens, ...(intent?.allergensToAvoid ?? [])].map(
+        (a) => a.toLowerCase(),
       ),
     ),
   ];
-  const effectiveCity = canonicalCity(intent?.city ?? profileCity);
+  const effectiveCity = canonicalCity(intent?.city ?? state.profileCity);
 
   // Some extractions place an explicit per-request cap in `budget`
   // instead of `maxPricePerItem`; treat it as the per-item cap for
@@ -150,31 +139,42 @@ export async function validateContextNode(
       "Which dish would you like more of? I don't have a dish selected in this conversation yet.";
   }
 
-  // Preference memory is only needed for usual requests and general
-  // conversation (where the greeting can suggest the usual); loaded
-  // best-effort so a lookup failure never blocks the turn. Reset to
-  // null on other turns so a previous turn's usual cannot leak in.
-  let usualFacts: UsualFacts | null = null;
-  if (action === "USUAL_ORDER" || action === "GENERAL_CONVERSATION") {
+  // Hallucinated-id guard: a dishId is only trusted when it came
+  // from conversation state (shown recommendations, cart, selection).
+  let effectiveIntent: IntentExtraction | null = patchedIntent;
+  if (intent?.dishId !== undefined) {
+    const knownDishIds = new Set<string>([
+      ...state.lastRecommendedDishIds,
+      ...state.selectedDishIds,
+      ...state.lastRecommendedDishes.map((d) => d.dishId),
+      ...(state.cartSnapshot?.items.map((i) => i.dishId) ?? []),
+    ]);
+    if (!knownDishIds.has(intent.dishId)) {
+      effectiveIntent = { ...(effectiveIntent ?? intent), dishId: undefined };
+    }
+  }
+
+  // Preference memory: the context loader already loaded the default
+  // usual; a named restaurant ("usual from X") reloads for that place.
+  let usualFacts: UsualFacts | null = state.usualFacts;
+  if (
+    action === "USUAL_ORDER" &&
+    intent?.restaurantName !== undefined &&
+    intent.restaurantName.trim().length > 0
+  ) {
     try {
-      usualFacts = await loadUsualFacts(
-        state.userId,
-        action === "USUAL_ORDER" ? intent?.restaurantName : undefined,
-      );
+      usualFacts = await loadUsualFacts(state.userId, intent.restaurantName);
     } catch {
       usualFacts = null;
     }
   }
 
   return {
-    profileDiet,
     effectiveAllergens,
     effectiveCity,
-    profileLatitude,
-    profileLongitude,
     pendingClarification,
     usualFacts,
     turnOutcome: pendingClarification !== null ? "clarification" : null,
-    ...(patchedIntent !== null ? { intent: patchedIntent } : {}),
+    ...(effectiveIntent !== null ? { intent: effectiveIntent } : {}),
   };
 }

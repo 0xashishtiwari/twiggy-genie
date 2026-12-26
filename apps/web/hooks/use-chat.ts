@@ -32,12 +32,14 @@ const TOOL_LABELS: Record<string, string> = {
 };
 
 const NODE_LABELS: Record<string, string> = {
+  load_context: "Loading your preferences",
   understand_request: "Understanding your request",
   validate_context: "Checking your preferences",
   tool_execution: "Working on it",
   checkout_preview: "Preparing your order preview",
   approval: "Waiting for your approval",
   order_placement: "Placing your order",
+  validate_results: "Checking the results",
   response: "Wrapping up",
 };
 
@@ -116,7 +118,7 @@ export function useChat() {
         setActiveConversationId(restored.id);
       }
     } catch {
-      // storage unavailable — start fresh
+      // storage unavailable, start fresh
     }
   }, [userId]);
 
@@ -135,7 +137,7 @@ export function useChat() {
           }),
         );
       } catch {
-        // quota / privacy mode — persistence is best-effort
+        // quota / privacy mode, persistence is best-effort
       }
     },
     [userId],
@@ -321,7 +323,7 @@ export function useChat() {
                 });
                 break;
               case "recommendations": {
-                // Structured backend records — mapped to catalogue
+                // Structured backend records, mapped to catalogue
                 // card types here; never derived from reply text.
                 patchConversation(conversationId, (conv) => ({
                   ...conv,

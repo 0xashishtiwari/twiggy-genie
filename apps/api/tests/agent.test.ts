@@ -781,6 +781,87 @@ describe("cart modification and multi-turn", () => {
   });
 });
 
+describe("understanding improvements", () => {
+  it("turns 'I'm hungry' into profile-aware discovery via heuristic", async () => {
+    const user = await createUser("agent-hungry@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+
+    llm.queue = [null];
+    const { events, text } = await chat(service, user, "I'm hungry");
+    expect(recommendationsOf(events)?.dishes?.length).toBeGreaterThan(0);
+    expect(text).toContain("I found");
+  });
+
+  it("refines 'show cheaper ones' against the previous discovery", async () => {
+    const user = await createUser("agent-cheaper@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+
+    llm.queue = [{ action: "FOOD_DISCOVERY", dishSearch: "dosa" }];
+    const first = await chat(service, user, "show me dosa");
+    const firstPrices = (recommendationsOf(first.events)?.dishes ?? []).map(
+      (d) => d.price,
+    );
+    expect(firstPrices.length).toBeGreaterThan(0);
+    const firstMin = Math.min(...firstPrices);
+
+    llm.queue = [null]; // heuristic follow-up
+    const second = await chat(
+      service,
+      user,
+      "show cheaper ones",
+      first.threadId,
+    );
+    const cheaper = recommendationsOf(second.events)?.dishes ?? [];
+    expect(cheaper.every((d) => d.price < firstMin)).toBe(true);
+  });
+
+  it("excludes already-shown dishes on 'show more'", async () => {
+    const user = await createUser("agent-more@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+
+    llm.queue = [{ action: "FOOD_DISCOVERY", dishSearch: "paneer" }];
+    const first = await chat(service, user, "paneer dishes please");
+    const firstIds = new Set(
+      (recommendationsOf(first.events)?.dishes ?? []).map((d) => d.dishId),
+    );
+    expect(firstIds.size).toBeGreaterThan(0);
+
+    llm.queue = [null];
+    const second = await chat(service, user, "show more", first.threadId);
+    const more = recommendationsOf(second.events)?.dishes ?? [];
+    expect(more.every((d) => !firstIds.has(d.dishId))).toBe(true);
+  });
+
+  it("drops a hallucinated dishId proposed by the LLM", async () => {
+    const user = await createUser("agent-fake-dish@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+
+    llm.queue = [{ action: "CART_MODIFICATION", dishId: "FAKE-DISH-999" }];
+    const { text } = await chat(service, user, "add that one");
+    expect(text).not.toContain("FAKE-DISH-999");
+    expect(await cartItems(user.token)).toEqual([]);
+  });
+
+  it("uses LLM phrasing only for recommendation outcomes", async () => {
+    class PhrasingLlm extends StubLlm {
+      override async generateResponse(): Promise<string | null> {
+        return "Here is a tasty pick for you!";
+      }
+    }
+    const user = await createUser("agent-phrasing@example.com");
+    const llm = new PhrasingLlm();
+    const service = await makeService(llm);
+
+    llm.queue = [null];
+    const { text } = await chat(service, user, "dosa");
+    expect(text).toContain("Here is a tasty pick for you!");
+  });
+});
+
 describe("preference memory (usual order)", () => {
   async function placeSimpleOrder(
     service: AgentService,
@@ -849,6 +930,22 @@ describe("preference memory (usual order)", () => {
 
     llm.queue = [null]; // heuristic: "your usual from Chaat Hub?"
     const { text } = await chat(service, user, "your usual from Chaat Hub?");
+    expect(text).toContain("Your usual from Chaat Hub");
+    expect(await cartItems(user.token)).toHaveLength(1);
+  });
+
+  it("resolves 'like what I ordered yesterday' to the usual", async () => {
+    const user = await createUser("agent-usual-yesterday@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+    await placeSimpleOrder(service, llm, user);
+
+    llm.queue = [null];
+    const { text } = await chat(
+      service,
+      user,
+      "something like what I ordered yesterday",
+    );
     expect(text).toContain("Your usual from Chaat Hub");
     expect(await cartItems(user.token)).toHaveLength(1);
   });

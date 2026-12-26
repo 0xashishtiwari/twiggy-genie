@@ -254,6 +254,7 @@ async function collectDishes(
     dishSearch?: string;
     dishId?: string;
     maxResults: number;
+    excludeDishIds?: string[];
   },
 ): Promise<CollectResult> {
   const intent = state.intent;
@@ -301,6 +302,12 @@ async function collectDishes(
       const { restaurant, menu } = outcome;
       searched += 1;
       for (const dish of menu.items) {
+        if (
+          options.excludeDishIds !== undefined &&
+          options.excludeDishIds.includes(dish.id)
+        ) {
+          continue;
+        }
         if (options.dishId !== undefined && dish.id !== options.dishId)
           continue;
         if (
@@ -676,6 +683,7 @@ async function executeDiscovery(
       restaurants: pool,
       dishSearch: phases[phaseIndex],
       maxResults: 6,
+      excludeDishIds: intent.excludeDishIds,
     });
     failures += result.failures;
     searched += result.searched;
@@ -712,6 +720,7 @@ async function executeDiscovery(
     const widened = await collectDishes(state, tools, trace, writer, {
       restaurants: cityPool,
       maxResults: 6,
+      excludeDishIds: intent.excludeDishIds,
     });
     failures += widened.failures;
     searched += widened.searched;
@@ -743,6 +752,14 @@ async function executeDiscovery(
   writer?.({ type: "recommendations", dishes: collected });
   return {
     lastRecommendedDishIds: collected.map((d) => d.dishId),
+    lastRecommendedDishes: collected.map((d) => ({
+      dishId: d.dishId,
+      dishName: d.dishName,
+      restaurantName: d.restaurantName,
+      price: d.price,
+    })),
+    lastDishQuery: intent.dishSearch ?? null,
+    lastMaxPricePerItem: intent.maxPricePerItem ?? null,
     turnOutcome: "dishes_found",
     turnFacts: {
       query: intent.dishSearch ?? null,
@@ -842,6 +859,12 @@ async function executeMenuLookup(
   return {
     selectedRestaurantId: restaurant.id,
     lastRecommendedDishIds: dishes.map((d) => d.dishId),
+    lastRecommendedDishes: dishes.map((d) => ({
+      dishId: d.dishId,
+      dishName: d.dishName,
+      restaurantName: d.restaurantName,
+      price: d.price,
+    })),
     turnOutcome: dishes.length > 0 ? "menu_found" : "no_results",
     turnFacts: {
       restaurantName: restaurant.name,

@@ -129,6 +129,8 @@ const KNOWN_ALLERGENS = [
   "soy",
   "egg",
   "shellfish",
+  "onion",
+  "garlic",
 ] as const;
 
 const KNOWN_CITIES: Record<string, string> = {
@@ -212,7 +214,13 @@ export function heuristicExtract(
   const etaMatch = /(\d{1,4})\s*(?:min|minutes?)/.exec(lower);
 
   const allergensToAvoid = KNOWN_ALLERGENS.filter((allergen) => {
-    if (new RegExp(`\\b(no|without)\\s+${allergen}`).test(lower)) return true;
+    if (
+      new RegExp(
+        `\\b(no|without|avoid|don'?t eat|dont eat|not)\\s+${allergen}s?\\b`,
+      ).test(lower)
+    ) {
+      return true;
+    }
     if (/\ballerg/.test(lower) && lower.includes(allergen)) return true;
     return false;
   });
@@ -301,7 +309,7 @@ export function heuristicExtract(
   // Preference memory: "my usual", "your usual from Meghana's?",
   // "repeat my last order" — resolved from past orders by the backend.
   if (
-    /\b(my usual|the usual|usual order|repeat (my|the) (last )?order|same as (last|before)|order (it|that) again|mera usual|wahi wala order)\b/.test(
+    /\b(my usual|the usual|usual order|repeat (my|the) (last )?order|same as (last|before|yesterday)|like what i ordered|order (it|that) again|mera usual|wahi wala order)\b/.test(
       lower,
     ) ||
     /\busual from\b/.test(lower)
@@ -386,8 +394,65 @@ export function heuristicExtract(
     return intent("FOOD_DISCOVERY");
   }
 
+  // "I'm hungry" / "bhook lagi hai" with no dish named: broad
+  // discovery against the saved profile, not a clarification.
+  if (
+    /\b(hungry|bhook lagi|bhook lag|kuch khana hai|khana chahiye)\b/.test(lower)
+  ) {
+    return intent("FOOD_DISCOVERY");
+  }
+
   const generalKind: GeneralKind = "other";
   return intent("GENERAL_CONVERSATION", { generalKind });
+}
+
+/**
+ * Resolves discovery follow-ups ("show cheaper ones", "show more")
+ * against the previous discovery in state. Deterministic: inherits
+ * the last dish query, excludes already-shown dishes for "more",
+ * and caps price below the cheapest shown dish for "cheaper".
+ * No-op without a previous discovery to refine.
+ */
+function refineFollowUp(
+  extraction: IntentExtraction,
+  message: string,
+  state: AgentStateType,
+): IntentExtraction {
+  const lower = message.toLowerCase();
+  const isCheaper =
+    /cheaper|lower price|less expensive|aur sasta|kam price/.test(lower);
+  const isMore =
+    /show more|more options|aur dikhao|anything else|more please/.test(lower);
+  if (!isCheaper && !isMore) return extraction;
+  if (
+    extraction.action !== "FOOD_DISCOVERY" &&
+    extraction.action !== "GENERAL_CONVERSATION"
+  ) {
+    return extraction;
+  }
+  if (state.lastRecommendedDishIds.length === 0 && !state.lastDishQuery) {
+    return extraction;
+  }
+
+  const refined: IntentExtraction = {
+    ...extraction,
+    action: "FOOD_DISCOVERY",
+  };
+  if (refined.dishSearch === undefined && state.lastDishQuery !== null) {
+    refined.dishSearch = state.lastDishQuery;
+  }
+  if (isMore && state.lastRecommendedDishIds.length > 0) {
+    refined.excludeDishIds = [...state.lastRecommendedDishIds];
+  }
+  if (isCheaper && refined.maxPricePerItem === undefined) {
+    const prices = state.lastRecommendedDishes.map((d) => d.price);
+    if (prices.length > 0) {
+      refined.maxPricePerItem = Math.max(0, Math.min(...prices) - 1);
+    } else if (state.lastMaxPricePerItem !== null) {
+      refined.maxPricePerItem = state.lastMaxPricePerItem;
+    }
+  }
+  return refined;
 }
 
 /**
@@ -409,6 +474,26 @@ export async function understandRequestNode(
     cartItems: state.cartSnapshot?.items ?? [],
     lastOrderId: state.lastOrderId,
     pendingClarification: state.pendingClarification,
+    profile: {
+      diet: state.profileDiet,
+      allergens: state.profileAllergens,
+      city: state.profileCity,
+    },
+    lastRecommendations: state.lastRecommendedDishes.map((dish, i) => ({
+      ordinal: i + 1,
+      dishId: dish.dishId,
+      dishName: dish.dishName,
+      restaurantName: dish.restaurantName,
+      price: dish.price,
+    })),
+    lastDishQuery: state.lastDishQuery,
+    lastMaxPricePerItem: state.lastMaxPricePerItem,
+    usual: state.usualFacts
+      ? {
+          restaurantName: state.usualFacts.restaurantName,
+          items: state.usualFacts.items.map((item) => item.dishName),
+        }
+      : null,
   };
   const hasReferent =
     state.selectedDishIds.length > 0 ||
@@ -434,6 +519,12 @@ export async function understandRequestNode(
   if (extraction === null) {
     extraction = heuristicExtract(message, hasReferent);
   }
+
+  // Deterministic follow-up refinement against conversation state:
+  // "cheaper ones" / "show more" refine the previous discovery
+  // (inheriting its query, excluding already-shown dishes, capping
+  // below the cheapest shown price) instead of restarting search.
+  extraction = refineFollowUp(extraction, message, state);
   if (process.env["AGENT_DEBUG"] === "1") {
     console.log(
       "[debug-intent]",
