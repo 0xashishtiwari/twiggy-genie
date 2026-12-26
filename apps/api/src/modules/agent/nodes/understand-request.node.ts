@@ -298,6 +298,21 @@ export function heuristicExtract(
       ? namedMatch[1].trim()
       : undefined;
 
+  // Preference memory: "my usual", "your usual from Meghana's?",
+  // "repeat my last order" — resolved from past orders by the backend.
+  if (
+    /\b(my usual|the usual|usual order|repeat (my|the) (last )?order|same as (last|before)|order (it|that) again|mera usual|wahi wala order)\b/.test(
+      lower,
+    ) ||
+    /\busual from\b/.test(lower)
+  ) {
+    const fromMatch = /usual from\s+([A-Za-z][\w' ]+?)(?:\?|$|,)/.exec(message);
+    const usualRestaurant = fromMatch?.[1]?.trim().replace(/\?+$/, "");
+    return intent("USUAL_ORDER", {
+      ...(usualRestaurant ? { restaurantName: usualRestaurant } : {}),
+    });
+  }
+
   if (/track|kahan hai|where.*order|order.*status|status.*order/.test(lower)) {
     return intent("ORDER_TRACKING");
   }

@@ -781,6 +781,79 @@ describe("cart modification and multi-turn", () => {
   });
 });
 
+describe("preference memory (usual order)", () => {
+  async function placeSimpleOrder(
+    service: AgentService,
+    llm: StubLlm,
+    user: { token: string; userId: string },
+  ) {
+    llm.queue = [
+      { action: "CART_MODIFICATION", dishSearch: "paneer", quantity: 1 },
+    ];
+    const first = await chat(service, user, "add a paneer dish");
+    llm.queue = [{ action: "ORDER_PREVIEW" }];
+    await chat(service, user, "checkout please", first.threadId);
+    const approved = await service.approve({
+      userId: user.userId,
+      token: user.token,
+      threadId: first.threadId,
+      approved: true,
+    });
+    expect(approved.orderId).toBeDefined();
+  }
+
+  it("re-adds the usual from past orders via heuristic intent", async () => {
+    const user = await createUser("agent-usual@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+    await placeSimpleOrder(service, llm, user);
+    expect(await cartItems(user.token)).toEqual([]);
+
+    llm.queue = [null]; // heuristic: "my usual"
+    const usual = await chat(service, user, "my usual");
+    expect(usual.text).toContain("Your usual from Chaat Hub");
+    const items = await cartItems(user.token);
+    expect(items).toHaveLength(1);
+    expect(items[0]!.quantity).toBe(1);
+  });
+
+  it("says there is no usual yet when there are no past orders", async () => {
+    const user = await createUser("agent-no-usual@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+
+    llm.queue = [null];
+    const { text } = await chat(service, user, "my usual");
+    expect(text).toContain("don't have a usual yet");
+    expect(await cartItems(user.token)).toEqual([]);
+  });
+
+  it("suggests the usual on a greeting when past orders exist", async () => {
+    const user = await createUser("agent-usual-greet@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+    await placeSimpleOrder(service, llm, user);
+
+    llm.queue = [null]; // heuristic greeting
+    const { text } = await chat(service, user, "Hi");
+    expect(text).toContain("mood for today");
+    expect(text).toContain("Your usual from Chaat Hub");
+    expect(text).toContain('"my usual"');
+  });
+
+  it("resolves a named-restaurant usual", async () => {
+    const user = await createUser("agent-usual-named@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+    await placeSimpleOrder(service, llm, user);
+
+    llm.queue = [null]; // heuristic: "your usual from Chaat Hub?"
+    const { text } = await chat(service, user, "your usual from Chaat Hub?");
+    expect(text).toContain("Your usual from Chaat Hub");
+    expect(await cartItems(user.token)).toHaveLength(1);
+  });
+});
+
 describe("approval security", () => {
   async function previewOrder(
     service: AgentService,

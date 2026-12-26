@@ -1,5 +1,7 @@
 import type { RunnableConfig } from "@langchain/core/runnables";
 import * as userService from "../../users/user.service";
+import type { UsualFacts } from "../agent.types";
+import { loadUsualFacts } from "../services/usual.service";
 import type { AgentStateType } from "../agent.state";
 import { messageText } from "./understand-request.node";
 
@@ -148,6 +150,22 @@ export async function validateContextNode(
       "Which dish would you like more of? I don't have a dish selected in this conversation yet.";
   }
 
+  // Preference memory is only needed for usual requests and general
+  // conversation (where the greeting can suggest the usual); loaded
+  // best-effort so a lookup failure never blocks the turn. Reset to
+  // null on other turns so a previous turn's usual cannot leak in.
+  let usualFacts: UsualFacts | null = null;
+  if (action === "USUAL_ORDER" || action === "GENERAL_CONVERSATION") {
+    try {
+      usualFacts = await loadUsualFacts(
+        state.userId,
+        action === "USUAL_ORDER" ? intent?.restaurantName : undefined,
+      );
+    } catch {
+      usualFacts = null;
+    }
+  }
+
   return {
     profileDiet,
     effectiveAllergens,
@@ -155,6 +173,7 @@ export async function validateContextNode(
     profileLatitude,
     profileLongitude,
     pendingClarification,
+    usualFacts,
     turnOutcome: pendingClarification !== null ? "clarification" : null,
     ...(patchedIntent !== null ? { intent: patchedIntent } : {}),
   };

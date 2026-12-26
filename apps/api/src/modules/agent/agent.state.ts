@@ -5,6 +5,7 @@ import type {
   IntentExtraction,
   PendingPreviewFacts,
   ToolTraceEntry,
+  UsualFacts,
 } from "./agent.types";
 
 function replace<T>(_current: T, next: T): T {
@@ -126,6 +127,12 @@ export const AgentState = Annotation.Root({
     default: () => null,
   }),
   profileLongitude: Annotation<number | null>({
+    reducer: replace,
+    default: () => null,
+  }),
+  /** Preference memory for this turn (recomputed per turn in
+   * validate-context; null when no past orders or not needed). */
+  usualFacts: Annotation<UsualFacts | null>({
     reducer: replace,
     default: () => null,
   }),

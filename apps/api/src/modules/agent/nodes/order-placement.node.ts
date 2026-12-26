@@ -3,7 +3,7 @@ import { toolErrorMessage } from "../agent.errors";
 import type { AgentStateType } from "../agent.state";
 import { runtimeFromConfig } from "../agent.types";
 import { invokeMcpTool } from "../services/mcp-client.service";
-import { safeWriter } from "./tool-execution.node";
+import { safeWriter, toolResultDetail } from "./tool-execution.node";
 
 interface PlacedOrderResult {
   id: string;
@@ -74,6 +74,7 @@ export async function orderPlacementNode(
       tool: "place_order",
       ok: true,
       durationMs,
+      detail: toolResultDetail(structured),
     });
     return {
       ...base,

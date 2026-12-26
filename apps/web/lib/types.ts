@@ -81,6 +81,10 @@ export interface ToolStep {
   id: string;
   label: string;
   status: "pending" | "active" | "done" | "error";
+  /** Backend-reported tool duration (tool_result events). */
+  durationMs?: number;
+  /** One-line outcome from backend facts, e.g. "6 items · ₹640". */
+  detail?: string;
 }
 
 export type MessageRole = "user" | "assistant";

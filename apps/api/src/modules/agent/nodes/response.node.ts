@@ -2,6 +2,7 @@ import { AIMessage } from "@langchain/core/messages";
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { AgentStateType } from "../agent.state";
 import type { PendingPreviewFacts } from "../agent.types";
+import { safeWriter } from "./tool-execution.node";
 
 /** Deterministic preview summary — numbers come verbatim from the backend preview. */
 export function formatPreviewText(pending: PendingPreviewFacts): string {
@@ -196,6 +197,29 @@ export function templateResponse(state: AgentStateType): string {
         `. You can ask me to track it anytime.`
       );
     }
+    case "usual_added": {
+      const items = facts["items"] as
+        { dishName?: unknown; quantity?: unknown }[] | undefined;
+      const itemsText = (items ?? [])
+        .map(
+          (item) =>
+            `${typeof item.quantity === "number" ? item.quantity : 1} × ${String(item.dishName ?? "dish")}`,
+        )
+        .join(", ");
+      const subtotal = num(facts, "cartSubtotal");
+      const times = num(facts, "orderCount");
+      return (
+        `Your usual from ${str(facts, "restaurantName") ?? "your favourite place"}` +
+        (times !== null && times > 1
+          ? ` (ordered ${times} times before)`
+          : "") +
+        (itemsText ? `: ${itemsText}. ` : ". ") +
+        `Added to your cart${subtotal !== null ? ` — subtotal ₹${subtotal}` : ""}. ` +
+        `Say "checkout" when you're ready.`
+      );
+    }
+    case "no_usual":
+      return "You don't have a usual yet — no past orders to remember. Order something you love first, then say \"my usual\" and I'll re-add it in one go.";
     case "approval_rejected":
       return "No problem — I haven't placed the order. Your cart is unchanged; say \"checkout\" when you're ready.";
     case "preview_ready":
@@ -222,9 +246,46 @@ export function templateResponse(state: AgentStateType): string {
  * it makes the reply instant once tools finish. Numbers stay exact
  * because every value is templated from state.
  */
+/** Splits text into word-plus-trailing-space chunks whose
+ * concatenation is exactly the original (streaming preserves it). */
+function streamChunks(text: string): string[] {
+  return text.match(/\S+\s*|\s+/g) ?? [text];
+}
+
+/**
+ * Streams the final reply to the client as `message_delta` events
+ * (word by word) while streaming, so the answer appears progressively
+ * instead of all at once in `message_complete`. The concatenated
+ * chunks are identical to the returned AIMessage text, so the
+ * client's final replace is seamless. In non-streaming invocations
+ * (approval resume) there is no writer and nothing is emitted.
+ */
 export async function responseNode(
   state: AgentStateType,
   _config?: RunnableConfig,
 ): Promise<Partial<AgentStateType>> {
-  return { messages: [new AIMessage(templateResponse(state))] };
+  let text = templateResponse(state);
+  // Preference memory nudge: on general conversation turns, remind
+  // the user of their usual so it is one tap/word away.
+  const usual = state.usualFacts;
+  if (
+    state.intent?.action === "GENERAL_CONVERSATION" &&
+    usual !== null &&
+    usual.items.length > 0
+  ) {
+    const items = usual.items
+      .slice(0, 3)
+      .map((item) => `${item.quantity} × ${item.dishName}`)
+      .join(", ");
+    const more =
+      usual.items.length > 3 ? ` +${usual.items.length - 3} more` : "";
+    text += `\n\nYour usual from ${usual.restaurantName}: ${items}${more} — say "my usual" and I'll add it to your cart.`;
+  }
+  const writer = safeWriter();
+  if (writer !== null) {
+    for (const chunk of streamChunks(text)) {
+      writer({ type: "message_delta", text: chunk });
+    }
+  }
+  return { messages: [new AIMessage(text)] };
 }

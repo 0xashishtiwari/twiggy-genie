@@ -19,6 +19,7 @@ export const INTENT_ACTIONS = [
   "ORDER_APPROVAL",
   "ORDER_TRACKING",
   "ORDER_CANCELLATION",
+  "USUAL_ORDER",
   "PREFERENCE_UPDATE",
   "CLARIFICATION",
 ] as const;
@@ -104,6 +105,27 @@ export interface PendingPreviewFacts {
   requiresAdditionalConfirmation: boolean;
   deliveryAddress: string;
   estimatedDeliveryMinutes: number;
+}
+
+export interface UsualItemFacts {
+  dishId: string;
+  dishName: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+/**
+ * Preference memory distilled from past orders: the latest order at
+ * the user's most frequently ordered restaurant (optionally narrowed
+ * to a named restaurant). Computed from backend order records only.
+ */
+export interface UsualFacts {
+  restaurantId: string;
+  restaurantName: string;
+  items: UsualItemFacts[];
+  /** How many past orders were placed at this restaurant. */
+  orderCount: number;
+  lastOrderedAt: string;
 }
 
 export interface ToolTraceEntry {

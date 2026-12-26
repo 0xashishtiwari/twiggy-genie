@@ -19,6 +19,7 @@ import {
   invokeMcpTool,
   LLM_EXCLUDED_TOOLS,
 } from "../services/mcp-client.service";
+import { loadUsualFacts } from "../services/usual.service";
 
 export interface RestaurantSearchItem {
   id: string;
@@ -84,6 +85,27 @@ export function safeWriter(): SafeWriter {
  * is refused here by construction: it may only be invoked by the
  * deterministic order-placement node after explicit approval.
  */
+/**
+ * One-line human-readable outcome for a tool result, shown next to
+ * the step in the client's trace (e.g. "12 items", "3 items · ₹640",
+ * order status). Derived only from structured backend facts.
+ */
+export function toolResultDetail(result: unknown): string | undefined {
+  if (result === null || typeof result !== "object") return undefined;
+  const record = result as Record<string, unknown>;
+  const items = Array.isArray(record["items"]) ? record["items"] : null;
+  if (items !== null && typeof record["total"] === "number") {
+    return `${items.length} item${items.length === 1 ? "" : "s"} · ₹${record["total"]}`;
+  }
+  if (items !== null) {
+    return `${items.length} item${items.length === 1 ? "" : "s"}`;
+  }
+  if (typeof record["status"] === "string" && record["status"].length > 0) {
+    return record["status"];
+  }
+  return undefined;
+}
+
 export async function tracedInvoke<T>(
   tools: Map<string, DynamicStructuredTool>,
   name: string,
@@ -100,7 +122,14 @@ export async function tracedInvoke<T>(
     const result = await invokeMcpTool<T>(tools, name, args);
     const durationMs = Date.now() - startedAt;
     trace.push({ tool: name, ok: true, durationMs });
-    writer?.({ type: "tool_result", tool: name, ok: true, durationMs });
+    const detail = toolResultDetail(result.structured);
+    writer?.({
+      type: "tool_result",
+      tool: name,
+      ok: true,
+      durationMs,
+      ...(detail !== undefined ? { detail } : {}),
+    });
     return result.structured;
   } catch (err) {
     const durationMs = Date.now() - startedAt;
@@ -470,6 +499,10 @@ export async function toolExecutionNode(
         return await executeMenuLookup(state, tools, trace, writer);
       }
 
+      case "USUAL_ORDER": {
+        return await executeUsualOrder(state, tools, trace, writer);
+      }
+
       case "FOOD_DISCOVERY": {
         return await executeDiscovery(state, tools, trace, writer);
       }
@@ -814,6 +847,66 @@ async function executeMenuLookup(
       restaurantName: restaurant.name,
       count: dishes.length,
       query: intent.dishSearch ?? "menu dishes",
+    },
+    toolTrace: trace,
+  };
+}
+
+/**
+ * Preference memory: re-adds the user's usual (latest order at their
+ * favourite restaurant, or at a named restaurant) to the cart.
+ * Items are added sequentially because they all mutate the same
+ * single-restaurant cart. Diet/allergen rechecks still run inside
+ * add_to_cart; a cart holding another restaurant surfaces the
+ * backend's own error wording via the caller's catch.
+ */
+async function executeUsualOrder(
+  state: AgentStateType,
+  tools: Map<string, DynamicStructuredTool>,
+  trace: ToolTraceEntry[],
+  writer: SafeWriter,
+): Promise<Partial<AgentStateType>> {
+  const intent = state.intent!;
+  const usual =
+    state.usualFacts ??
+    (await loadUsualFacts(state.userId, intent.restaurantName).catch(
+      () => null,
+    ));
+  if (usual === null || usual.items.length === 0) {
+    return {
+      usualFacts: null,
+      turnOutcome: "no_usual",
+      turnFacts: {},
+      toolTrace: trace,
+    };
+  }
+
+  let cartAfter: CartResponseFacts | null = null;
+  for (const item of usual.items) {
+    cartAfter = await tracedInvoke<CartResponseFacts>(
+      tools,
+      "add_to_cart",
+      { dishId: item.dishId, quantity: item.quantity },
+      trace,
+      writer,
+    );
+  }
+  const snapshot = toCartSnapshot(cartAfter!);
+  return {
+    usualFacts: usual,
+    cartSnapshot: snapshot,
+    selectedRestaurantId: usual.restaurantId,
+    selectedDishIds: snapshot.items.map((i) => i.dishId),
+    turnOutcome: "usual_added",
+    turnFacts: {
+      restaurantName: usual.restaurantName,
+      orderCount: usual.orderCount,
+      items: usual.items.map((item) => ({
+        dishName: item.dishName,
+        quantity: item.quantity,
+      })),
+      cartSubtotal: snapshot.subtotal,
+      cartTotalItemCount: snapshot.totalItemCount,
     },
     toolTrace: trace,
   };

@@ -111,6 +111,7 @@ export type AgentServerEvent =
       tool: string;
       ok: boolean;
       durationMs?: number;
+      detail?: string;
     }
   | {
       type: "checkout_preview";
@@ -171,6 +172,9 @@ export function toAgentEvent(event: SseEvent): AgentServerEvent {
         ok: data["ok"] === true,
         ...(typeof data["durationMs"] === "number"
           ? { durationMs: data["durationMs"] }
+          : {}),
+        ...(typeof data["detail"] === "string" && data["detail"].length > 0
+          ? { detail: data["detail"] }
           : {}),
       };
     case "checkout_preview":

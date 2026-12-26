@@ -229,7 +229,11 @@ export function useChat() {
       let completed = false;
       let sawErrorEvent = false;
 
-      const upsertStep = (label: string, status: ToolStep["status"]) => {
+      const upsertStep = (
+        label: string,
+        status: ToolStep["status"],
+        extra?: { durationMs?: number; detail?: string },
+      ) => {
         patchConversation(conversationId, (conv) => ({
           ...conv,
           messages: conv.messages.map((m) => {
@@ -237,9 +241,18 @@ export function useChat() {
             const steps = [...(m.toolSteps ?? [])];
             const existingIndex = steps.findIndex((s) => s.label === label);
             if (existingIndex >= 0) {
-              steps[existingIndex] = { ...steps[existingIndex]!, status };
+              steps[existingIndex] = {
+                ...steps[existingIndex]!,
+                status,
+                ...(extra?.durationMs !== undefined
+                  ? { durationMs: extra.durationMs }
+                  : {}),
+                ...(extra?.detail !== undefined
+                  ? { detail: extra.detail }
+                  : {}),
+              };
             } else {
-              steps.push({ id: uid(), label, status });
+              steps.push({ id: uid(), label, status, ...extra });
             }
             return { ...m, toolSteps: steps };
           }),
@@ -271,6 +284,7 @@ export function useChat() {
                 upsertStep(
                   TOOL_LABELS[event.tool] ?? event.tool,
                   event.ok ? "done" : "error",
+                  { durationMs: event.durationMs, detail: event.detail },
                 );
                 if (event.ok) invalidateCommerce();
                 break;
