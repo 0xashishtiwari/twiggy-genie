@@ -13,9 +13,9 @@
   --color-surface: #ffffff;
   --color-foreground: #252525;
   --color-muted-foreground: #888780;
-  --color-accent: #0091ff;
-  --color-accent-dark: #0077dd;
-  --color-accent-soft: #e3f3ff;
+  --color-accent: #2e6b4f;
+  --color-accent-dark: #1e4d37;
+  --color-accent-soft: #e7f0e9;
   --color-border: #ecebe7;
   --color-muted: #f4f3f0;
   --color-muted-dark: #e9e8e3;
@@ -27,6 +27,12 @@
   --color-sage-dark: #6f7a5e;
   --color-stone-soft: #dedccf;
 
+  /* Chat palette: warm paper, deep leaf green, terracotta spice */
+  --color-cream: #fffdf7;
+  --color-chat-bg: #f6f3ec;
+  --color-spice: #c25e1e;
+  --color-spice-soft: #f9ecdf;
+
   --font-sans: var(--font-geist-sans), ui-sans-system, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
@@ -34,9 +40,10 @@
   --radius-card: 20px;
   --radius-panel: 24px;
 
-  --shadow-soft: 0 2px 20px rgba(37, 37, 37, 0.05);
-  --shadow-lift: 0 8px 32px rgba(37, 37, 37, 0.07);
-  --shadow-pop: 0 16px 48px rgba(37, 37, 37, 0.12);
+  --shadow-soft: 0 2px 20px rgba(38, 53, 43, 0.06);
+  --shadow-lift: 0 10px 36px rgba(38, 53, 43, 0.1);
+  --shadow-pop: 0 18px 52px rgba(38, 53, 43, 0.16);
+  --shadow-composer: 0 12px 40px rgba(38, 53, 43, 0.12), 0 2px 8px rgba(38, 53, 43, 0.06);
 
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
 
@@ -101,6 +108,23 @@ body {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Chat canvas: warm paper with a faint dot grid and a soft sage glow
+   at the top. Colours come from the theme tokens above. */
+.chat-bg {
+  background-color: var(--color-chat-bg);
+  background-image:
+    radial-gradient(ellipse 70% 340px at 50% -60px, rgba(165, 173, 150, 0.28), transparent 70%),
+    radial-gradient(circle, rgba(38, 53, 43, 0.07) 1px, transparent 1px);
+  background-size: auto, 26px 26px;
+}
+
+/* Food-card image placeholder: sage wash with the same faint dot texture. */
+.card-texture {
+  background-color: var(--color-accent-soft);
+  background-image: radial-gradient(circle, rgba(46, 107, 79, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 /* Hero pixel field animation: a slow wave of gentle twinkle travels

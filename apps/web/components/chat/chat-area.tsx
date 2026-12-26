@@ -1,172 +1,351 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Leaf, Pizza, Sparkles, Sprout, CakeSlice } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  CakeSlice,
+  Leaf,
+  Pizza,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Sprout,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import type { ChatMessage, Dish, Restaurant } from "@/lib/types";
-import { SUGGESTED_PROMPTS } from "@/lib/data/mock-data";
 import { greetingByTime } from "@/lib/utils";
 import { MessageBubble } from "./message-bubble";
+import type { ApprovalDecisionInput } from "./approval-card";
 import { Composer } from "./composer";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface ChatAreaProps {
   messages: ChatMessage[];
   userName: string;
   isLoadingData: boolean;
+  catalogueError?: string | null;
+  onRetryCatalogue?: () => void;
   isResponding: boolean;
   restaurants: Restaurant[];
   dishes: Dish[];
   selectedRestaurantId: string | null;
   cartQuantityByDishId: Record<string, number>;
   onSend: (text: string) => void;
+  onStop?: () => void;
   onAddDish: (dish: Dish) => void;
   onIncrementDish: (dish: Dish) => void;
   onDecrementDish: (dish: Dish) => void;
   onSelectRestaurant: (restaurant: Restaurant) => void;
+  onApprove?: (message: ChatMessage, decision: ApprovalDecisionInput) => void;
+  onRetryMessage?: (message: ChatMessage) => void;
+  pendingDishIds?: string[];
 }
 
-const WELCOME_CARDS = [
+interface WelcomeCard {
+  icon: LucideIcon;
+  label: string;
+  hint: string;
+  prompt: string;
+  tileClass: string;
+}
+
+const WELCOME_CARDS: WelcomeCard[] = [
   {
     icon: Leaf,
     label: "Paneer under ₹300",
+    hint: "Veg favourites that stay light on the pocket",
     prompt: "Find me good paneer dishes under ₹300",
+    tileClass: "bg-accent-soft text-accent-dark",
   },
   {
     icon: Sprout,
     label: "Healthy lunch",
+    hint: "Fresh, light picks for the middle of your day",
     prompt: "Something healthy for lunch",
+    tileClass: "bg-accent-soft text-accent-dark",
   },
   {
     icon: Pizza,
     label: "Biryani for two",
+    hint: "Comfort food, sized right for sharing",
     prompt: "Biryani for two please",
+    tileClass: "bg-spice-soft text-spice",
   },
   {
     icon: CakeSlice,
     label: "Something sweet",
+    hint: "Desserts and treats to finish on a high",
     prompt: "I want something sweet",
+    tileClass: "bg-spice-soft text-spice",
   },
 ];
+
+const TRUST_POINTS = [
+  { icon: Search, label: "Live menu search" },
+  { icon: ShoppingBag, label: "Your cart, built for you" },
+  { icon: ShieldCheck, label: "You approve every order" },
+];
+
+function dayLabel(ts: number): string {
+  const date = new Date(ts);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+  if (sameDay(date, today)) return "Today";
+  if (sameDay(date, yesterday)) return "Yesterday";
+  return date.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 export function ChatArea({
   messages,
   userName,
   isLoadingData,
+  catalogueError,
+  onRetryCatalogue,
   isResponding,
   selectedRestaurantId,
   cartQuantityByDishId,
   onSend,
+  onStop,
   onAddDish,
   onIncrementDish,
   onDecrementDish,
   onSelectRestaurant,
+  onApprove,
+  onRetryMessage,
+  pendingDishIds = [],
 }: ChatAreaProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const isEmpty = messages.length === 0 && !isLoadingData;
-  const firstName = userName.split(" ")[0] ?? userName;
+  const stickToBottomRef = useRef(true);
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const isEmpty = messages.length === 0 && !isLoadingData && !catalogueError;
+  const firstName = userName.split(" ")[0]?.trim() || "there";
 
+  // Smart autoscroll: follow new content only while the reader is at
+  // (or sends their way to) the bottom; otherwise offer a jump button.
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (!el) return;
+    const last = messages[messages.length - 1];
+    if (last?.role === "user") stickToBottomRef.current = true;
+    if (stickToBottomRef.current) {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: last?.role === "user" ? "smooth" : "auto",
+      });
+    }
   }, [messages]);
 
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = distance < 160;
+    setShowScrollDown(distance >= 160 && messages.length > 0);
+  };
+
+  const jumpToLatest = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    stickToBottomRef.current = true;
+    setShowScrollDown(false);
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  };
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[820px] px-4 pb-6 pt-6 sm:px-6 sm:pt-8">
-          {isLoadingData ? (
-            <div className="space-y-4 pt-2" aria-label="Loading">
-              <Skeleton className="h-8 w-56" />
-              <Skeleton className="h-4 w-80 max-w-full" />
-              <div className="flex gap-3 pt-2">
-                <Skeleton className="size-9 rounded-full" />
-                <Skeleton className="h-20 flex-1" />
+    <div className="chat-bg flex h-full min-h-0 flex-col">
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="h-full overflow-y-auto"
+        >
+          <div className="mx-auto flex min-h-full w-full max-w-[880px] flex-col px-4 pb-8 pt-6 sm:px-6 sm:pt-8">
+            {isLoadingData ? (
+              <div className="space-y-5 pt-4" aria-label="Loading">
+                <Skeleton className="h-9 w-64" />
+                <Skeleton className="h-4 w-96 max-w-full" />
+                <div className="flex gap-3 pt-3">
+                  <Skeleton className="size-10 shrink-0 rounded-full" />
+                  <div className="flex-1 space-y-2.5">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3 pt-2 lg:grid-cols-3">
+                  <Skeleton className="h-56 rounded-[22px]" />
+                  <Skeleton className="h-56 rounded-[22px]" />
+                  <Skeleton className="hidden h-56 rounded-[22px] lg:block" />
+                </div>
               </div>
-              <div className="flex gap-3 overflow-hidden pt-1">
-                <Skeleton className="h-56 w-[240px] shrink-0 rounded-card" />
-                <Skeleton className="h-56 w-[240px] shrink-0 rounded-card" />
-              </div>
-            </div>
-          ) : isEmpty ? (
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="pt-6 sm:pt-10"
-            >
-              <div className="flex flex-col items-center text-center">
-                <span className="flex size-14 items-center justify-center rounded-[20px] bg-accent-soft text-accent-dark shadow-soft">
-                  <Sparkles className="size-6" aria-hidden />
+            ) : catalogueError ? (
+              <div className="mx-auto flex max-w-[460px] flex-1 flex-col items-center justify-center py-16 text-center">
+                <span className="flex size-14 items-center justify-center rounded-full bg-[#fdf0ef] text-[#b3261e] shadow-soft">
+                  <X className="size-6" aria-hidden />
                 </span>
-                <h1 className="pt-5 font-serif text-[28px] font-semibold italic leading-snug tracking-tight text-foreground sm:text-[34px]">
+                <h1 className="pt-5 font-serif text-[26px] font-semibold italic tracking-tight text-foreground">
+                  We couldn&apos;t load the menu
+                </h1>
+                <p className="pt-2 text-[14px] leading-relaxed text-muted-foreground">
+                  {catalogueError} Check that the API is running, then try
+                  again.
+                </p>
+                {onRetryCatalogue ? (
+                  <Button
+                    onClick={onRetryCatalogue}
+                    className="mt-6 rounded-full bg-forest hover:bg-accent-dark"
+                  >
+                    Retry
+                  </Button>
+                ) : null}
+              </div>
+            ) : isEmpty ? (
+              <motion.div
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                className="flex flex-1 flex-col items-center justify-center py-8"
+              >
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-cream px-3.5 py-1.5 text-[11.5px] font-semibold tracking-wide text-accent-dark shadow-soft">
+                  <Sparkles className="size-3.5" aria-hidden />
+                  Your AI food concierge
+                </span>
+                <h1 className="max-w-[560px] pt-5 text-center font-serif text-[34px] font-semibold italic leading-[1.15] tracking-tight text-foreground sm:text-[44px]">
                   {greetingByTime()}, {firstName}
                 </h1>
-                <p className="max-w-[420px] pt-2 text-[15px] leading-relaxed text-muted-foreground">
-                  Name a dish, a budget or a mood. Genie will search menus and
-                  shortlist a few options.
+                <p className="max-w-[520px] pt-3 text-center text-[15.5px] leading-relaxed text-muted-foreground">
+                  Name a craving, a budget or a mood. I&apos;ll search live
+                  menus, shortlist the best matches and build your cart —
+                  nothing is ordered without your approval.
                 </p>
-              </div>
 
-              <div className="mx-auto grid max-w-[560px] grid-cols-2 gap-2.5 pt-8">
-                {WELCOME_CARDS.map((card, index) => (
-                  <motion.button
-                    key={card.label}
-                    type="button"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: 0.06 * index }}
-                    onClick={() => onSend(card.prompt)}
-                    className="group flex items-center gap-3 rounded-[20px] border border-border bg-surface p-4 text-left shadow-soft transition-all duration-200 hover:border-accent/40 hover:shadow-lift active:scale-[0.98] cursor-pointer"
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-dark transition group-hover:bg-accent group-hover:text-white">
-                      <card.icon className="size-4" />
-                    </span>
-                    <span className="text-[13.5px] font-medium leading-snug text-foreground">
-                      {card.label}
-                    </span>
-                  </motion.button>
-                ))}
-              </div>
+                <div className="grid w-full max-w-[640px] gap-3 pt-9 sm:grid-cols-2">
+                  {WELCOME_CARDS.map((card, index) => (
+                    <motion.button
+                      key={card.label}
+                      type="button"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.35,
+                        delay: 0.08 + index * 0.07,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      onClick={() => onSend(card.prompt)}
+                      className="group relative cursor-pointer rounded-[24px] border border-border bg-cream p-4.5 text-left shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift active:scale-[0.99]"
+                    >
+                      <span
+                        className={cn(
+                          "flex size-11 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105",
+                          card.tileClass,
+                        )}
+                      >
+                        <card.icon className="size-5" aria-hidden />
+                      </span>
+                      <ArrowUpRight
+                        className="absolute right-4 top-4 size-4 text-accent opacity-0 transition-all duration-200 group-hover:opacity-100"
+                        aria-hidden
+                      />
+                      <span className="block pt-3 text-[15px] font-semibold tracking-tight text-foreground">
+                        {card.label}
+                      </span>
+                      <span className="block pt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+                        {card.hint}
+                      </span>
+                    </motion.button>
+                  ))}
+                </div>
 
-              <div className="flex flex-wrap justify-center gap-2 pt-5">
-                {SUGGESTED_PROMPTS.slice(0, 4).map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => onSend(prompt)}
-                    className="rounded-full border border-border bg-surface px-3.5 py-2 text-[12.5px] text-muted-foreground shadow-soft transition-all duration-200 hover:border-accent/40 hover:bg-accent-soft hover:text-accent-dark active:scale-[0.97] cursor-pointer"
-                  >
-                    {prompt}
-                  </button>
-                ))}
+                <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-9">
+                  {TRUST_POINTS.map((point) => (
+                    <span
+                      key={point.label}
+                      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground"
+                    >
+                      <point.icon
+                        className="size-4 text-accent"
+                        aria-hidden
+                      />
+                      {point.label}
+                    </span>
+                  ))}
+                </div>
+              </motion.div>
+            ) : (
+              <div className="space-y-8">
+                <AnimatePresence initial={false}>
+                  {messages.map((message, index) => {
+                    const prev = messages[index - 1];
+                    const showDivider =
+                      !prev || dayLabel(prev.createdAt) !== dayLabel(message.createdAt);
+                    return (
+                      <Fragment key={message.id}>
+                        {showDivider ? (
+                          <div className="flex items-center gap-3 pt-1" aria-hidden>
+                            <span className="h-px flex-1 bg-border" />
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
+                              {dayLabel(message.createdAt)}
+                            </span>
+                            <span className="h-px flex-1 bg-border" />
+                          </div>
+                        ) : null}
+                        <MessageBubble
+                          message={message}
+                          selectedRestaurantId={selectedRestaurantId}
+                          cartQuantityByDishId={cartQuantityByDishId}
+                          onAddDish={onAddDish}
+                          onIncrementDish={onIncrementDish}
+                          onDecrementDish={onDecrementDish}
+                          onSelectRestaurant={onSelectRestaurant}
+                          onSuggestion={onSend}
+                          onApprove={onApprove}
+                          onRetry={onRetryMessage}
+                          pendingDishIds={pendingDishIds}
+                        />
+                      </Fragment>
+                    );
+                  })}
+                </AnimatePresence>
               </div>
-            </motion.div>
-          ) : (
-            <div className="space-y-7">
-              <AnimatePresence initial={false}>
-                {messages.map((message) => (
-                  <MessageBubble
-                    key={message.id}
-                    message={message}
-                    selectedRestaurantId={selectedRestaurantId}
-                    cartQuantityByDishId={cartQuantityByDishId}
-                    onAddDish={onAddDish}
-                    onIncrementDish={onIncrementDish}
-                    onDecrementDish={onDecrementDish}
-                    onSelectRestaurant={onSelectRestaurant}
-                    onSuggestion={onSend}
-                  />
-                ))}
-              </AnimatePresence>
-            </div>
-          )}
+            )}
+          </div>
         </div>
+
+        <AnimatePresence>
+          {showScrollDown ? (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: 8, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.9 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              onClick={jumpToLatest}
+              aria-label="Scroll to latest message"
+              className="absolute bottom-4 left-1/2 z-10 flex size-11 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full bg-forest text-white shadow-pop ring-4 ring-cream transition hover:bg-accent-dark active:scale-95"
+            >
+              <ArrowDown className="size-5" aria-hidden />
+            </motion.button>
+          ) : null}
+        </AnimatePresence>
       </div>
 
-      <div className="shrink-0 px-4 pb-4 pt-2 sm:px-6 sm:pb-5">
-        <div className="mx-auto w-full max-w-[820px]">
-          <Composer onSend={onSend} disabled={isResponding} />
+      <div className="shrink-0 bg-gradient-to-b from-transparent via-chat-bg/85 to-chat-bg px-4 pb-4 pt-5 sm:px-6 sm:pb-5">
+        <div className="mx-auto w-full max-w-[880px]">
+          <Composer onSend={onSend} disabled={isResponding} onStop={onStop} />
         </div>
       </div>
     </div>

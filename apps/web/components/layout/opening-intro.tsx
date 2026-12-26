@@ -56,7 +56,7 @@ export function OpeningIntro({ tone = "app" }: { tone?: "app" | "ivory" }) {
               "flex size-14 items-center justify-center rounded-[18px] shadow-soft",
               dark
                 ? "bg-forest text-ivory"
-                : "bg-neutral-950 text-white shadow-[0_8px_24px_rgba(0,0,0,0.2)]",
+                : "bg-gradient-to-br from-forest to-accent text-white shadow-[0_8px_24px_rgba(38,53,43,0.35)]",
             )}
           >
             <Sparkles className="size-6" />

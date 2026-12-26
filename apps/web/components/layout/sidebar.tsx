@@ -33,7 +33,7 @@ export function BrandMark() {
   return (
     <Link href="/" className="flex items-center gap-2.5" aria-label="Twiggy Genie home">
       <span className="sr-only">Twiggy Genie</span>
-      <span className="flex size-9 items-center justify-center rounded-[13px] bg-neutral-950 text-white shadow-[0_4px_14px_rgba(0,0,0,0.2)]">
+      <span className="flex size-9 items-center justify-center rounded-[13px] bg-gradient-to-br from-forest to-accent text-white shadow-[0_4px_14px_rgba(38,53,43,0.35)]">
         <Sparkles className="size-[18px]" aria-hidden />
       </span>
       <div className="leading-tight">
@@ -95,7 +95,7 @@ export function SidebarContent({
           type="button"
           whileTap={{ scale: 0.98 }}
           onClick={onNewChat}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-neutral-950 text-[14px] font-medium text-white shadow-[0_6px_20px_rgba(0,0,0,0.18)] transition hover:bg-neutral-800 cursor-pointer"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-forest text-[14px] font-medium text-white shadow-[0_6px_20px_rgba(38,53,43,0.3)] transition hover:bg-accent-dark cursor-pointer"
         >
           <Plus className="size-4" />
           New Chat
