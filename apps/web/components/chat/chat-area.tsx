@@ -11,7 +11,6 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Sprout,
   X,
   type LucideIcon,
@@ -218,25 +217,19 @@ export function ChatArea({
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                className="flex flex-1 flex-col items-center justify-center py-8"
+                className="flex flex-1 flex-col items-center px-2 pb-16 pt-10 sm:pt-14"
               >
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft/70 px-3.5 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.14em] text-accent">
-                  <Sparkles className="size-3.5" aria-hidden />
-                  Order by chatting
-                </span>
-                <h1 className="max-w-[560px] pt-5 text-center text-[34px] font-extrabold leading-[1.12] tracking-tight text-foreground sm:text-[44px]">
+                <h1 className="max-w-[560px] text-balance text-center text-[30px] font-extrabold leading-[1.12] tracking-[-0.02em] text-foreground sm:text-[38px]">
                   {greetingByTime()},{" "}
-                  <span className="font-serif font-semibold italic text-accent">
-                    {firstName}
-                  </span>
+                  <span className="text-accent">{firstName}</span>
                 </h1>
-                <p className="max-w-[520px] pt-3 text-center text-[15.5px] leading-relaxed text-muted-foreground">
-                  Name a craving, a budget or a mood. I&apos;ll search live
-                  menus, shortlist the best matches and build your cart.
-                  Nothing is ordered without your approval.
+                <p className="mt-3 max-w-[460px] text-balance text-center text-[15px] leading-relaxed text-muted-foreground">
+                  Type a dish, a budget or a mood. Genie searches live menus,
+                  checks your diet and allergens, and builds your cart for
+                  your approval.
                 </p>
 
-                <div className="grid w-full max-w-[640px] gap-3 pt-9 sm:grid-cols-2">
+                <div className="mt-8 grid w-full max-w-[620px] gap-3 sm:grid-cols-2">
                   {WELCOME_CARDS.map((card, index) => (
                     <motion.button
                       key={card.label}
@@ -249,31 +242,33 @@ export function ChatArea({
                         ease: [0.22, 1, 0.36, 1],
                       }}
                       onClick={() => onSend(card.prompt)}
-                      className="group relative cursor-pointer rounded-[24px] border border-border bg-surface p-4.5 text-left shadow-[0_10px_30px_rgba(38,53,43,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 active:scale-[0.99]"
+                      className="group flex cursor-pointer items-center gap-3.5 rounded-[20px] border border-border bg-surface p-4 text-left shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift active:scale-[0.99]"
                     >
                       <span
                         className={cn(
-                          "flex size-11 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105",
+                          "flex size-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105",
                           card.tileClass,
                         )}
                       >
-                        <card.icon className="size-5" aria-hidden />
+                        <card.icon className="size-[18px]" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14.5px] font-bold leading-tight tracking-tight text-foreground">
+                          {card.label}
+                        </span>
+                        <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground">
+                          {card.hint}
+                        </span>
                       </span>
                       <ArrowUpRight
-                        className="absolute right-4 top-4 size-4 text-accent opacity-0 transition-all duration-200 group-hover:opacity-100"
+                        className="size-4 shrink-0 text-accent opacity-0 transition-all duration-200 group-hover:opacity-100"
                         aria-hidden
                       />
-                      <span className="block pt-3 text-[15px] font-bold tracking-tight text-foreground">
-                        {card.label}
-                      </span>
-                      <span className="block pt-0.5 text-[13px] leading-relaxed text-muted-foreground">
-                        {card.hint}
-                      </span>
                     </motion.button>
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-9">
+                <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
                   {TRUST_POINTS.map((point) => (
                     <span
                       key={point.label}
