@@ -174,7 +174,7 @@ export function MessageBubble({
 
               {message.dishes && message.dishes.length > 0
                 ? groupDishesByRestaurant(message.dishes).map((group) => (
-                    <div key={group.restaurantId} className="space-y-2.5">
+                    <div key={group.restaurantId} className="min-w-0 space-y-2.5">
                       <p className="flex items-baseline gap-2">
                         <span className="text-[15px] font-bold tracking-tight text-foreground">
                           {group.restaurantName}
@@ -184,7 +184,13 @@ export function MessageBubble({
                           {group.dishes.length === 1 ? "" : "es"}
                         </span>
                       </p>
-                      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
+                      {/* Container-aware columns: auto-fill packs as many
+                          >=210px tracks as actually fit the chat column
+                          (viewport breakpoints lied here — the sidebar and
+                          cart panel shrink the column far below the
+                          viewport width, forcing cards off-screen) and
+                          wraps the rest, so every dish stays visible. */}
+                      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(210px,100%),1fr))] gap-2.5 sm:gap-3">
                         {group.dishes.map((dish) => (
                           <FoodCard
                             key={dish.id}

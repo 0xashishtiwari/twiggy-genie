@@ -186,10 +186,10 @@ export function ChatArea({
                     <Skeleton className="h-4 w-1/2" />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3 pt-2 lg:grid-cols-3">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(210px,100%),1fr))] gap-3 pt-2">
                   <Skeleton className="h-56 rounded-[22px]" />
                   <Skeleton className="h-56 rounded-[22px]" />
-                  <Skeleton className="hidden h-56 rounded-[22px] lg:block" />
+                  <Skeleton className="h-56 rounded-[22px]" />
                 </div>
               </div>
             ) : catalogueError ? (

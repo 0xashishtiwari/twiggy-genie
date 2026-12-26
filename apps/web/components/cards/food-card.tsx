@@ -74,7 +74,7 @@ export function FoodCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="group flex h-full w-full flex-col overflow-hidden rounded-[22px] border border-border bg-cream shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-lift"
+      className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-border bg-cream shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-lift"
     >
       <div className="card-texture relative h-32 shrink-0 overflow-hidden">
         {dish.image ? (
@@ -155,7 +155,7 @@ export function FoodCard({
             <Badge className="bg-accent-soft text-accent-dark">Jain</Badge>
           ) : null}
           {dish.allergens.length > 0 ? (
-            <Badge className="bg-spice-soft text-spice">
+            <Badge className="max-w-full bg-spice-soft text-spice">
               Contains {dish.allergens.join(", ")}
             </Badge>
           ) : null}
