@@ -207,7 +207,7 @@ export function SettingsView() {
             Settings
           </h1>
           <p className="pt-1 text-[14px] text-muted-foreground">
-            Saved preferences apply to every order, through any assistant.
+            These preferences are checked on every order you place.
           </p>
         </motion.div>
 
@@ -547,7 +547,7 @@ export function SettingsView() {
                     Order updates
                   </p>
                   <p className="text-[12.5px] text-muted-foreground">
-                    Gentle nudges when your food is on its way.
+                    Saved with your profile for order updates.
                   </p>
                 </div>
               </div>

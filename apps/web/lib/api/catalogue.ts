@@ -86,13 +86,13 @@ async function fetchAllPages<T>(path: string): Promise<T[]> {
   }
 }
 
-/** Real backend catalogue (120 restaurants). Throws on failure — no mock fallback. */
+/** Real backend catalogue (120 restaurants). Throws on failure. No mock fallback. */
 export async function fetchRestaurants(): Promise<Restaurant[]> {
   const rows = await fetchAllPages<BackendRestaurant>("/restaurants");
   return rows.map(mapRestaurant);
 }
 
-/** Real backend dishes (3,000). Throws on failure — no mock fallback. */
+/** Real backend dishes (3,000). Throws on failure. No mock fallback. */
 export async function fetchDishes(): Promise<Dish[]> {
   const [restaurantRows, dishRows] = await Promise.all([
     fetchAllPages<BackendRestaurant>("/restaurants"),

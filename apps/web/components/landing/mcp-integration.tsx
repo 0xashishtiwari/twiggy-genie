@@ -6,14 +6,16 @@ export function McpIntegration() {
       <Reveal>
         <div className="mx-auto w-full max-w-[1240px] rounded-[32px] bg-neutral-950 px-6 py-14 text-white sm:px-12 sm:py-16">
           <div className="mx-auto max-w-[920px] text-center">
-            <p className="text-[14px] font-medium text-[#FFB547]">Via MCP</p>
+            <p className="text-[14px] font-medium text-[#FFB547]">
+              For other assistants
+            </p>
             <h2 className="pt-3 font-serif text-[clamp(1.9rem,5.5vw,4.25rem)] italic leading-[1.08] tracking-[-0.01em]">
-              Any assistant. One Genie.
+              Same backend, any assistant.
             </h2>
             <p className="mx-auto max-w-[540px] pt-5 text-[16px] leading-relaxed text-white/65">
-              External assistants and Genie call the same commerce backend
-              through MCP. You approve the preview, and tracking comes back in
-              the same chat.
+              Other MCP-compatible assistants call the same ordering backend
+              Genie uses. The preview still needs your approval before an
+              order is placed, and tracking comes back in the same chat.
             </p>
           </div>
 

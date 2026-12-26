@@ -73,7 +73,7 @@ export function LoginForm() {
         transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
         className="pt-4 text-[16px] leading-relaxed text-neutral-600"
       >
-        Log in to order through any AI assistant, or right here with Genie.
+        Log in to order food by chat.
       </motion.p>
 
       <motion.form

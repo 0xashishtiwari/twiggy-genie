@@ -19,7 +19,8 @@ const STEPS = [
     index: "02",
     title: "Discover something you love.",
     copy: "Genie checks ratings, delivery times and allergen flags against your profile, then returns a short list you can actually choose from. Dishes with your allergens never reach the shortlist.",
-    example: "“Rated 4.8, arrives in about 30 minutes, and no peanuts.”",
+    example:
+      "“Something rated 4.8 or higher, here in 30 minutes, no peanuts.”",
     image:
       "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1400&q=80",
     alt: "A calm, welcoming restaurant interior",
@@ -28,7 +29,8 @@ const STEPS = [
     index: "03",
     title: "Review, confirm and enjoy.",
     copy: "Your picks go into an order preview with the full total, calculated by the commerce backend. The preview creates a one-time confirmation ID, and nothing is placed until you confirm with it.",
-    example: "“The preview shows ₹566 all in. Your call, always.”",
+    example:
+      "“Preview is ₹566 including delivery. Confirm to place it, or tell me what to change.”",
     image:
       "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1400&q=80",
     alt: "A plated dinner course in soft evening light",
@@ -45,9 +47,8 @@ export function HowItWorks() {
               Say it. Genie finds it.
             </h2>
             <p className="max-w-[360px] text-[16px] leading-relaxed text-neutral-600">
-              One request, from a single sentence to a confirmed order. You
-              talk, Genie works through MCP tools, and the backend enforces your
-              rules.
+              One sentence in, a checked shortlist out. Your diet, allergens
+              and budget get checked before anything reaches you.
             </p>
           </div>
         </Reveal>

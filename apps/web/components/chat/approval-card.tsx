@@ -33,7 +33,7 @@ interface ApprovalCardProps {
 /**
  * Checkout preview with explicit approval. Shown only from backend
  * preview facts; placing an order requires pressing Approve here
- * (POST /api/agent/approve) — never a chat message.
+ * (POST /api/agent/approve), never a chat message.
  * Rendered as a receipt: lime header band, dashed rules, item rows
  * and a bold total block (dark dashboard theme).
  */
@@ -71,7 +71,7 @@ export function ApprovalCard({
             <span className="inline-flex items-center gap-1">
               <Clock3 className="size-3.5 shrink-0" aria-hidden />
               {expired
-                ? "Expired — ask Genie to preview again."
+                ? "Expired. Ask Genie to preview again."
                 : `Expires ${expiresAt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`}
             </span>
             <span className="inline-flex items-center gap-1">

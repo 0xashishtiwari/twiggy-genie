@@ -101,8 +101,8 @@ export function SignupForm() {
         transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
         className="pt-4 text-[16px] leading-relaxed text-neutral-600"
       >
-        Save your diet, allergens and budget once. Genie applies them to
-        every order, through any assistant.
+        Save your diet, allergens and budget once. They get checked on
+        every order.
       </motion.p>
 
       <motion.form

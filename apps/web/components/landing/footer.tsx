@@ -15,7 +15,8 @@ export function Footer() {
         </Link>
 
         <p className="-mt-3 max-w-[420px] text-center text-[13px] leading-relaxed text-neutral-500">
-          One commerce backend. One MCP interface. Multiple AI experiences.
+          Food ordering by chat, with your diet and allergens checked on
+          every order.
         </p>
 
         <nav

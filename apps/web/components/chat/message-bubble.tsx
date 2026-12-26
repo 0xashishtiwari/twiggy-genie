@@ -66,7 +66,7 @@ export function MessageBubble({
   }
 
   // Recommendations render as soon as the backend emits them, even
-  // while the reply is still streaming — waiting for message_complete
+  // while the reply is still streaming. Waiting for message_complete
   // made dishes appear seconds late on slow turns.
   const showCards = Boolean(
     message.dishes?.length || message.restaurants?.length,

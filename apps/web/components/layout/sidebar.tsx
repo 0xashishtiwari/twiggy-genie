@@ -174,7 +174,7 @@ export function SidebarContent({
               {usual.itemsLabel}
             </span>
             <span className="block truncate text-[11.5px] text-muted-foreground">
-              from {usual.restaurantName} — tap to add it
+              from {usual.restaurantName}. Tap to add it.
             </span>
           </button>
         </div>

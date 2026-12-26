@@ -18,9 +18,9 @@ const geistMono = localFont({
 
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie · Good food starts with a conversation",
+  title: "Twiggy Genie · Order food by chatting",
   description:
-    "Discover restaurants, find dishes you love and order naturally with your personal AI food companion. Genie finds it, you confirm it.",
+    "Tell Genie what you want to eat. It searches live menus, checks your diet and budget, and shows a preview you approve before anything is ordered.",
 };
 
 export const viewport: Viewport = {

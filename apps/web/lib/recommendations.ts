@@ -9,8 +9,8 @@ export interface DishGroup {
 /**
  * Groups recommendation dishes by restaurant, preserving
  * first-appearance order of both groups and dishes. Recommendations
- * may span restaurants, but the backend cart is single-restaurant —
- * grouping makes that constraint visible before the user taps Add.
+ * may span restaurants, but the backend cart is single-restaurant,
+ * so grouping makes that constraint visible before the user taps Add.
  */
 export function groupDishesByRestaurant(dishes: Dish[]): DishGroup[] {
   const groups: DishGroup[] = [];

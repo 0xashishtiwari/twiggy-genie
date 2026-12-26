@@ -186,7 +186,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     router.push("/chat");
     if (added > 0) {
       chat.appendAssistantMessage(
-        `Reordered from ${order.restaurantName}. Your favourites are back in the cart — say "checkout" in chat when you're ready to preview.`,
+        `Reordered from ${order.restaurantName}. Your favourites are back in the cart. Say "checkout" in chat when you're ready to preview.`,
         ["checkout"],
       );
     }

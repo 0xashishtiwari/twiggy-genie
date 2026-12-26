@@ -22,7 +22,7 @@ const RULES = [
   },
   {
     term: "Allergens",
-    note: "Blocked when declared. Unknown is never treated as safe",
+    note: "Dishes that declare your allergens are blocked. If a dish does not say, it is not treated as safe",
   },
   {
     term: "Budget",

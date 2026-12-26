@@ -1,7 +1,7 @@
 # Twiggy Genie web
 
 Next.js (App Router) frontend. The UI is fully wired to the real backend in
-`apps/api` — catalogue, cart, checkout (via the Genie agent approval flow),
+`apps/api`: catalogue, cart, checkout (via the Genie agent approval flow),
 orders and profile settings all read/write the API. There is no mock-data
 fallback: if the API is unreachable the UI shows an error with retry.
 
@@ -11,7 +11,7 @@ fallback: if the API is unreachable the UI shows an error with retry.
 # from the repo root
 pnpm install
 
-# backend (terminal A) — needs DATABASE_URL/JWT_SECRET in apps/api/.env
+# backend (terminal A), needs DATABASE_URL/JWT_SECRET in apps/api/.env
 pnpm --filter api exec tsx prisma/seed.ts    # catalogue: 120 restaurants / 3,000 dishes
 pnpm --filter api dev                        # http://localhost:5000
 
@@ -44,7 +44,7 @@ lib/api/
   errors.ts       ApiClientError: status/message/field-errors normalization (401/403/404/409/410/500…)
   auth.ts         signup/login/logout/me + profile update
   catalogue.ts    restaurants + dishes (real fields only, no fabricated display data)
-  cart.ts         backend cart CRUD — the server is the price source of truth
+  cart.ts         backend cart CRUD. The server is the price source of truth
   orders.ts       order list mapping, tracking, cancellation, active-status helper
   agent.ts        SSE chat client (fetch + AbortController) and approve call
   sse-parser.ts   incremental SSE parser (chunk boundaries, CRLF, comments, partial JSON)
@@ -71,7 +71,7 @@ the user to the intended page after login. Expired sessions surface as 401s
 and the auth query revalidates guards immediately.
 
 The backend allows credentialled CORS only from `WEB_URL`
-(default `http://localhost:3000`) — keep the web app on that origin in dev.
+(default `http://localhost:3000`). Keep the web app on that origin in dev.
 
 ## SSE integration
 
@@ -99,8 +99,8 @@ agent checkout flow: the backend preview arrives as an
 `approval_required` event and renders an itemised approval card (restaurant,
 items, subtotal, delivery fee, total, expiry, delivery address). Nothing is
 ordered until the user presses **Approve & place order**, which calls
-`POST /api/agent/approve` with the thread id, the exact expected total, and
-— for totals above ₹2,000 — an explicit high-value confirmation checkbox.
+`POST /api/agent/approve` with the thread id, the exact expected total, and,
+for totals above ₹2,000, an explicit high-value confirmation checkbox.
 Expired previews and changed-cart failures surface as card errors; the cart
 and order queries refresh after placement. The frontend never calls MCP
 tools or the REST checkout-confirm endpoint directly.

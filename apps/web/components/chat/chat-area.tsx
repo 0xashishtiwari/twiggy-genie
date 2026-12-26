@@ -80,7 +80,7 @@ const WELCOME_CARDS: WelcomeCard[] = [
   {
     icon: CakeSlice,
     label: "Something sweet",
-    hint: "Desserts and treats to finish on a high",
+    hint: "Desserts and sweet treats",
     prompt: "I want something sweet",
     tileClass: "bg-orange-400/15 text-[#b45a1b]",
   },
@@ -222,7 +222,7 @@ export function ChatArea({
               >
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft/70 px-3.5 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.14em] text-accent">
                   <Sparkles className="size-3.5" aria-hidden />
-                  Your AI food concierge
+                  Order by chatting
                 </span>
                 <h1 className="max-w-[560px] pt-5 text-center text-[34px] font-extrabold leading-[1.12] tracking-tight text-foreground sm:text-[44px]">
                   {greetingByTime()},{" "}
@@ -232,8 +232,8 @@ export function ChatArea({
                 </h1>
                 <p className="max-w-[520px] pt-3 text-center text-[15.5px] leading-relaxed text-muted-foreground">
                   Name a craving, a budget or a mood. I&apos;ll search live
-                  menus, shortlist the best matches and build your cart —
-                  nothing is ordered without your approval.
+                  menus, shortlist the best matches and build your cart.
+                  Nothing is ordered without your approval.
                 </p>
 
                 <div className="grid w-full max-w-[640px] gap-3 pt-9 sm:grid-cols-2">

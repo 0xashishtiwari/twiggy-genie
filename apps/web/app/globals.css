@@ -112,7 +112,7 @@ body {
 }
 
 /* Chat canvas: warm ivory paper with a faint sage glow at the top
-   and a subtle dot grid — the same editorial palette as the landing
+   and a subtle dot grid. Same editorial palette as the landing
    page, used across chat, orders and settings. */
 .chat-bg {
   background-color: var(--color-chat-bg);

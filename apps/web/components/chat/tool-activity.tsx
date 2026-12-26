@@ -85,7 +85,7 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
               <span className="font-semibold text-foreground/90">
                 Completed
               </span>
-              {" — "}
+              {" · "}
               {summary}
             </>
           ) : (
@@ -186,7 +186,7 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
             </ul>
             {hasActive ? (
               <p className="pb-1 pl-10 text-[11px] text-muted-foreground/80">
-                Live — new steps appear here as Genie works.
+                New steps appear here as Genie works.
               </p>
             ) : null}
           </motion.div>

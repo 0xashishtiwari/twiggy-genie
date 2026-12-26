@@ -224,7 +224,7 @@ export function OrdersView({
             My Orders
           </h1>
           <p className="pt-1 text-[14px] text-muted-foreground">
-            Your recent meals, with live status from the backend.
+            Your recent meals and their current status.
           </p>
           {orders.length > 0 ? (
             <div className="flex flex-wrap gap-2 pt-3.5">
@@ -358,7 +358,7 @@ export function OrdersView({
                     <p className="mt-4 rounded-2xl border border-red-400/25 bg-red-500/10 px-3.5 py-2.5 text-[12.5px] font-semibold text-[#b3261e]">
                       This order was cancelled
                       {order.cancellationReason
-                        ? ` — ${order.cancellationReason}`
+                        ? `: ${order.cancellationReason}`
                         : ""}
                       .
                     </p>

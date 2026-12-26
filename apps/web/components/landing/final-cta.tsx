@@ -10,12 +10,12 @@ export function FinalCta() {
     <section className="relative overflow-hidden bg-white pb-0 pt-24 text-neutral-950 sm:pt-32">
       <Reveal className="mx-auto w-full max-w-[980px] px-5 text-center sm:px-8">
         <h2 className="font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] sm:text-7xl">
-          Your next favourite meal is one conversation away.
+          Tell Genie what you want for dinner.
         </h2>
         <p className="mx-auto max-w-[460px] pt-6 text-[16.5px] leading-relaxed text-neutral-600">
-          Say what you are craving, in Genie or through any compatible
-          assistant. Genie searches menus through MCP, builds the preview, and
-          waits for your confirmation.
+          Say the dish, your budget, and what you avoid. Genie searches live
+          menus, checks your profile, and builds a preview. Nothing is
+          ordered until you confirm it.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-9">
           <motion.a
