@@ -55,10 +55,30 @@ function contentText(content: unknown): string {
   return "";
 }
 
+/** Hard ceiling per Gemini call: a slow/hung call falls back to the
+ * deterministic path instead of stalling the whole chat turn. */
+const LLM_TIMEOUT_MS = 4000;
+
+async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /**
  * Production LLM: Gemini via LangChain structured output for intent
  * extraction, plain generation for response phrasing. Any failure
- * returns null so nodes fall back to heuristic/template behavior.
+ * (or timeout) returns null so nodes fall back to heuristic/template
+ * behavior.
  */
 export class GeminiAgentLlm implements AgentLlm {
   readonly modelName: string;
@@ -84,9 +104,11 @@ export class GeminiAgentLlm implements AgentLlm {
       const structured = this.model.withStructuredOutput(
         intentExtractionSchema,
       );
-      const output: unknown = await structured.invoke(
-        buildExtractionPrompt(input),
+      const output: unknown = await withTimeout(
+        structured.invoke(buildExtractionPrompt(input)),
+        LLM_TIMEOUT_MS,
       );
+      if (output === null) return null;
       const parsed = intentExtractionSchema.safeParse(output);
       return parsed.success ? parsed.data : null;
     } catch {
@@ -96,9 +118,11 @@ export class GeminiAgentLlm implements AgentLlm {
 
   async generateResponse(input: { factsJson: string }): Promise<string | null> {
     try {
-      const result = await this.model.invoke(
-        buildResponsePrompt(input.factsJson),
+      const result = await withTimeout(
+        this.model.invoke(buildResponsePrompt(input.factsJson)),
+        LLM_TIMEOUT_MS,
       );
+      if (result === null) return null;
       const usage = (
         result as {
           usage_metadata?: { input_tokens?: number; output_tokens?: number };

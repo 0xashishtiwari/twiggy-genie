@@ -233,55 +233,78 @@ async function collectDishes(
   let searched = 0;
   let firstError: unknown;
 
-  for (const restaurant of options.restaurants) {
+  // Fetch menus in bounded-concurrency windows instead of one
+  // restaurant at a time: a sequential scan of a large pool (worst
+  // case a no-results turn, which scans everything twice) made
+  // discovery take seconds of serial MCP round-trips. Windows are
+  // processed in pool order, so results remain deterministic.
+  const MENU_CONCURRENCY = 6;
+  const windows: RestaurantSearchItem[][] = [];
+  for (let i = 0; i < options.restaurants.length; i += MENU_CONCURRENCY) {
+    windows.push(options.restaurants.slice(i, i + MENU_CONCURRENCY));
+  }
+
+  for (const window of windows) {
     if (collected.length >= options.maxResults) break;
-    let menu: { items: MenuDishItem[] };
-    try {
-      menu = await tracedInvoke<{ items: MenuDishItem[] }>(
-        tools,
-        "get_menu",
-        menuArgs(state, restaurant.id, options.dishSearch),
-        trace,
-        writer,
-      );
-    } catch (err) {
-      failures += 1;
-      firstError ??= err;
-      continue;
-    }
-    searched += 1;
-    for (const dish of menu.items) {
-      if (options.dishId !== undefined && dish.id !== options.dishId) continue;
-      if (
-        intent?.jainOnly === true &&
-        !(dish.vegType === "veg" && dish.jainFriendly)
-      ) {
-        continue;
-      }
-      if (!dishAllowed(state, dish)) continue;
-      if (!spiceAllowed(intent?.spicePreference, dish.spiceLevel)) continue;
-      if (
-        intent?.maxPricePerItem !== undefined &&
-        dish.price > intent.maxPricePerItem
-      ) {
-        continue;
-      }
-      if (
-        intent?.etaMinutes !== undefined &&
-        state.profileLatitude !== null &&
-        state.profileLongitude !== null
-      ) {
-        const estimate = estimateDelivery({
-          restaurantLat: restaurant.lat,
-          restaurantLng: restaurant.lng,
-          deliveryLat: state.profileLatitude,
-          deliveryLng: state.profileLongitude,
-          prepMinutes: dish.prepMinutes,
-        });
-        if (estimate.totalMinutes > intent.etaMinutes) continue;
-      }
-      collected.push(toRecommendation(dish, restaurant));
+    const outcomes = await Promise.all(
+      window.map(async (restaurant) => {
+        try {
+          const menu = await tracedInvoke<{ items: MenuDishItem[] }>(
+            tools,
+            "get_menu",
+            menuArgs(state, restaurant.id, options.dishSearch),
+            trace,
+            writer,
+          );
+          return { restaurant, menu, error: null as unknown };
+        } catch (err) {
+          return { restaurant, menu: null, error: err as unknown };
+        }
+      }),
+    );
+    for (const outcome of outcomes) {
       if (collected.length >= options.maxResults) break;
+      if (outcome.error !== null || outcome.menu === null) {
+        failures += 1;
+        firstError ??= outcome.error;
+        continue;
+      }
+      const { restaurant, menu } = outcome;
+      searched += 1;
+      for (const dish of menu.items) {
+        if (options.dishId !== undefined && dish.id !== options.dishId)
+          continue;
+        if (
+          intent?.jainOnly === true &&
+          !(dish.vegType === "veg" && dish.jainFriendly)
+        ) {
+          continue;
+        }
+        if (!dishAllowed(state, dish)) continue;
+        if (!spiceAllowed(intent?.spicePreference, dish.spiceLevel)) continue;
+        if (
+          intent?.maxPricePerItem !== undefined &&
+          dish.price > intent.maxPricePerItem
+        ) {
+          continue;
+        }
+        if (
+          intent?.etaMinutes !== undefined &&
+          state.profileLatitude !== null &&
+          state.profileLongitude !== null
+        ) {
+          const estimate = estimateDelivery({
+            restaurantLat: restaurant.lat,
+            restaurantLng: restaurant.lng,
+            deliveryLat: state.profileLatitude,
+            deliveryLng: state.profileLongitude,
+            prepMinutes: dish.prepMinutes,
+          });
+          if (estimate.totalMinutes > intent.etaMinutes) continue;
+        }
+        collected.push(toRecommendation(dish, restaurant));
+        if (collected.length >= options.maxResults) break;
+      }
     }
   }
   return { dishes: collected, failures, searched, firstError };

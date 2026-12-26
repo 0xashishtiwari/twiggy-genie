@@ -31,6 +31,13 @@ export interface AgentServiceDeps {
   llm: AgentLlm | null;
 }
 
+/** Approval-relevant slice of thread state, already loaded by the
+ * route's ready-check so chat() need not re-read the checkpoint. */
+export interface KnownThreadState {
+  approvalStatus?: string | null;
+  pendingPreview?: PendingPreviewFacts | null;
+}
+
 export interface ChatOutcome {
   threadId: string;
   text: string;
@@ -76,7 +83,7 @@ export function createAgentService(deps: AgentServiceDeps) {
   async function assertThreadReadyForChat(
     threadId: string,
     userId: string,
-  ): Promise<void> {
+  ): Promise<KnownThreadState> {
     // Ownership only. A thread awaiting approval is handled inside
     // chat() (reminder + approval_required event) instead of being
     // rejected here, so the client gets a streamed, usable reply.
@@ -86,10 +93,17 @@ export function createAgentService(deps: AgentServiceDeps) {
     });
     const values = snapshot.values as {
       userId?: string;
+      approvalStatus?: string | null;
+      pendingPreview?: PendingPreviewFacts | null;
     };
     if (values.userId && values.userId !== userId) {
       throw ApiError.notFound("Conversation not found");
     }
+    // Returned so chat() can skip its own identical getState read.
+    return {
+      approvalStatus: values.approvalStatus ?? null,
+      pendingPreview: values.pendingPreview ?? null,
+    };
   }
 
   async function chat(input: {
@@ -98,25 +112,42 @@ export function createAgentService(deps: AgentServiceDeps) {
     threadId: string;
     message: string;
     signal?: AbortSignal;
+    knownState?: KnownThreadState | null;
     emit: (event: AgentEvent) => void;
   }): Promise<ChatOutcome> {
     const startedAt = Date.now();
 
+    // Tell the client we are working immediately, and start the MCP
+    // handshake concurrently with the checkpoint read below instead
+    // of serialising handshake → state read → graph start.
+    input.emit({ type: "status", node: "understand_request" });
+    const sessionPromise = mcpToolsFactory(input.token).then(
+      (session) => session,
+      () => null,
+    );
+
     // While a checkout approval interrupt is pending, the graph
     // cannot accept new messages. Reply from the pending state
     // instead of invoking the graph or erroring.
-    const existing = await graph.getState({
-      configurable: { thread_id: input.threadId },
-    });
+    const existingValues =
+      input.knownState ??
+      (
+        (await graph.getState({
+          configurable: { thread_id: input.threadId },
+        })) as { values: KnownThreadState }
+      ).values;
     if (
-      existing.values.approvalStatus === "awaiting" &&
-      existing.values.pendingPreview !== null
+      existingValues.approvalStatus === "awaiting" &&
+      existingValues.pendingPreview != null
     ) {
+      void sessionPromise.then((session) =>
+        session?.close().catch(() => undefined),
+      );
       const text =
         "Your order preview is waiting for your approval — use the approval card above to approve or reject it. I can't change the order until you decide.";
       input.emit({
         type: "approval_required",
-        preview: existing.values.pendingPreview,
+        preview: existingValues.pendingPreview,
       });
       input.emit({
         type: "message_complete",
@@ -128,16 +159,11 @@ export function createAgentService(deps: AgentServiceDeps) {
         threadId: input.threadId,
         text,
         awaitingApproval: true,
-        pendingPreview: existing.values.pendingPreview,
+        pendingPreview: existingValues.pendingPreview,
       };
     }
 
-    let session: Awaited<ReturnType<McpToolFactory>> | null = null;
-    try {
-      session = await mcpToolsFactory(input.token);
-    } catch {
-      session = null;
-    }
+    const session = await sessionPromise;
     if (session === null) {
       const text =
         "I couldn't connect to the ordering service right now. Please try again in a moment.";
@@ -157,7 +183,6 @@ export function createAgentService(deps: AgentServiceDeps) {
     }
 
     try {
-      input.emit({ type: "status", node: "understand_request" });
       const stream = await graph.stream(
         {
           messages: [new HumanMessage(input.message)],

@@ -1,7 +1,7 @@
 import { AIMessage } from "@langchain/core/messages";
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { AgentStateType } from "../agent.state";
-import { runtimeFromConfig, type PendingPreviewFacts } from "../agent.types";
+import type { PendingPreviewFacts } from "../agent.types";
 
 /** Deterministic preview summary — numbers come verbatim from the backend preview. */
 export function formatPreviewText(pending: PendingPreviewFacts): string {
@@ -214,45 +214,17 @@ export function templateResponse(state: AgentStateType): string {
 }
 
 /**
- * Final user-facing message. Conversational intents always use the
- * deterministic template; other turns use LLM phrasing from backend
- * facts when configured (facts exclude credentials and confirmation
- * IDs), falling back to the exact template otherwise.
+ * Final user-facing message, always the deterministic template built
+ * from backend facts. An LLM phrasing pass used to run here as a
+ * second sequential Gemini round-trip after tool execution, which
+ * dominated turn latency while adding no factual value (prices,
+ * counts and statuses come from the backend either way); removing
+ * it makes the reply instant once tools finish. Numbers stay exact
+ * because every value is templated from state.
  */
 export async function responseNode(
   state: AgentStateType,
-  config?: RunnableConfig,
+  _config?: RunnableConfig,
 ): Promise<Partial<AgentStateType>> {
-  const { agentLlm } = runtimeFromConfig(config);
-  const deterministicOnly =
-    state.intent?.action === "ASSISTANT_IDENTITY" ||
-    state.intent?.action === "GENERAL_CONVERSATION";
-  let text: string | null = null;
-  if (agentLlm && !deterministicOnly) {
-    try {
-      const pendingWithoutId = state.pendingPreview
-        ? { ...state.pendingPreview, confirmationId: undefined }
-        : null;
-      const factsJson = JSON.stringify({
-        outcome: state.turnOutcome,
-        facts: state.turnFacts,
-        pendingClarification: state.pendingClarification,
-        errorMessage: state.errorMessage,
-        preview: pendingWithoutId,
-        cart: state.cartSnapshot,
-        profileDiet: state.profileDiet,
-        allergens: state.effectiveAllergens,
-      });
-      const generated = await agentLlm.generateResponse({ factsJson });
-      if (generated !== null && generated.trim().length > 0) {
-        text = generated.trim().slice(0, 4000);
-      }
-    } catch {
-      text = null;
-    }
-  }
-  if (text === null) {
-    text = templateResponse(state);
-  }
-  return { messages: [new AIMessage(text)] };
+  return { messages: [new AIMessage(templateResponse(state))] };
 }

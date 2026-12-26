@@ -65,9 +65,12 @@ export function MessageBubble({
     );
   }
 
-  const showCards =
-    !message.isStreaming &&
-    (message.dishes?.length || message.restaurants?.length);
+  // Recommendations render as soon as the backend emits them, even
+  // while the reply is still streaming — waiting for message_complete
+  // made dishes appear seconds late on slow turns.
+  const showCards = Boolean(
+    message.dishes?.length || message.restaurants?.length,
+  );
 
   return (
     <motion.div {...rise} className="flex gap-3 sm:gap-3.5">
@@ -174,7 +177,10 @@ export function MessageBubble({
 
               {message.dishes && message.dishes.length > 0
                 ? groupDishesByRestaurant(message.dishes).map((group) => (
-                    <div key={group.restaurantId} className="min-w-0 space-y-2.5">
+                    <div
+                      key={group.restaurantId}
+                      className="min-w-0 space-y-2.5"
+                    >
                       <p className="flex items-baseline gap-2">
                         <span className="text-[15px] font-extrabold tracking-tight text-white">
                           {group.restaurantName}

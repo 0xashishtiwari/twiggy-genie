@@ -53,8 +53,11 @@ export function createAgentRouter(
       const service = await getService();
 
       let threadId = body.threadId;
+      let knownState: Awaited<
+        ReturnType<AgentService["assertThreadReadyForChat"]>
+      > | null = null;
       if (threadId !== undefined) {
-        await service.assertThreadReadyForChat(threadId, userId);
+        knownState = await service.assertThreadReadyForChat(threadId, userId);
       } else {
         const conversation = await service.createThread(userId, body.message);
         threadId = conversation.id;
@@ -77,6 +80,7 @@ export function createAgentRouter(
           threadId,
           message: body.message,
           signal: abort.signal,
+          ...(knownState !== null ? { knownState } : {}),
           emit: (event) => sendEvent(res, event),
         });
       } catch {
