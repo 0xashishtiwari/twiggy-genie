@@ -1,151 +1,185 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Twiggy Genie. Order food by chatting." width="100%" />
+  <img src="docs/assets/banner.svg" alt="Twiggy Genie — order food by chatting" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Next.js%2016-26352B?style=flat-square" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/Next.js-16-26352B?style=flat-square" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/LangGraph-1.8-2F4A3A?style=flat-square" alt="LangGraph" />
+  <img src="https://img.shields.io/badge/LangGraph-1.8-2F4A3A?style=flat-square" alt="LangGraph 1.8" />
   <img src="https://img.shields.io/badge/MCP-Model%20Context%20Protocol-6F7A5E?style=flat-square" alt="Model Context Protocol" />
   <img src="https://img.shields.io/badge/PostgreSQL-26352B?style=flat-square" alt="PostgreSQL" />
-  <img src="https://img.shields.io/badge/Tailwind%20CSS-4-38BDF8?style=flat-square" alt="Tailwind CSS 4" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-38BDF8?style=flat-square" alt="Tailwind CSS 4" />
 </p>
 
-Tell Genie what you want to eat, in your own words. It searches live menus, checks your diet and declared allergens on the server and applies any price cap you state, builds your cart, and shows a preview you approve before anything is ordered. The same commerce backend and MCP tools are available to Genie in the browser and to other MCP-compatible assistants.
+<h1 align="center">Twiggy Genie</h1>
 
 <p align="center">
-  <img src="docs/assets/chat-demo.svg" alt="Animated demo: a food request, a live tool trace, a streamed reply and dish cards" width="760" />
+  <strong>A conversational food-ordering agent with a real commerce backend and an MCP interface.</strong>
 </p>
 
-## Contents
+<p align="center">
+  Tell Genie what you're craving. It searches menus, applies your food preferences and request constraints, builds a cart, and prepares an order for your approval.
+</p>
 
-- [Features](#features)
-- [How ordering works](#how-ordering-works)
-- [Architecture](#architecture)
-- [Agent design](#agent-design)
-- [MCP tools](#mcp-tools)
-  - [Getting a test token](#getting-a-test-token)
-- [Safety rules](#safety-rules)
-- [Getting started](#getting-started)
-- [Environment variables](#environment-variables)
-- [Scripts](#scripts)
-- [Testing and evaluation](#testing-and-evaluation)
-- [Project structure](#project-structure)
-- [Roadmap](#roadmap)
+<p align="center">
+  <a href="#getting-started">Get started</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#mcp-integration">MCP integration</a> ·
+  <a href="#evaluation">Evaluation</a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/chat-demo.svg" alt="Twiggy Genie chat demo showing a food request, tool activity, streamed response and dish cards" width="760" />
+</p>
+
+---
+
+## What is Twiggy Genie?
+
+Twiggy Genie is a food-ordering application built around a conversational agent. Instead of navigating filters and menus manually, a user can describe a meal in natural language:
+
+> "Find me spicy paneer under ₹300. I'm vegetarian and I can't eat peanuts."
+
+Genie uses the user's profile and the constraints in the request to discover matching dishes, explain the results, and help build a cart. Before an order is placed, the backend generates an itemised checkout preview that the user must explicitly approve.
+
+The project also exposes its commerce capabilities through a **Model Context Protocol (MCP)** server, allowing compatible external assistants to use the same authenticated backend tools.
 
 ## Features
 
-**Conversational agent**
+### Conversational ordering
 
-- Dual-path LangGraph pipeline sharing a deterministic context loader: when an LLM with a tool loop is configured, an `agent_loop` node drives the discovered MCP tools step by step (max 6 rounds, backend guard hooks vet every call, a local `ask_clarification` call can stop the loop and ask one question instead of guessing, previews hand off to approval); otherwise the understanding-first fallback runs — one structured LLM understanding call, a deterministic policy node, tool execution, result validation, then the reply. Both paths converge on validation and the streamed response, and neither can place an order without approval.
-- Replies stream word by word over SSE, with dish cards appearing as soon as search results arrive.
-- Readable tool trace in the chat: live step label, per-step outcome detail (for example "6 items" or a total) and durations, progress while running.
-- Follow-ups resolved from conversation state instead of guesswork: "add the second one", "make it two", "show cheaper ones" (priced below the cheapest shown dish), "show more" (already-shown dishes excluded), "something like what I ordered yesterday".
-- Clarification only when something essential is actually missing. "I'm hungry" goes straight to a profile-aware shortlist.
-- Food discovery runs menu fetches in parallel windows and distinguishes genuine zero results from backend failures.
-- Preference memory: "my usual" and "your usual from <restaurant>?" re-add the latest order at your most frequently ordered restaurant. Greetings can suggest it naturally, and the sidebar carries a "Your usual" shortcut card.
+- **Natural-language discovery:** Search by dish, restaurant, cuisine, dietary preference, price and other request constraints.
+- **Context-aware follow-ups:** Resolve references such as "add the second one", "make it two", "show cheaper ones" and "show more" using conversation state.
+- **Clarification when needed:** Ask a question when an essential detail is missing instead of silently guessing.
+- **Streaming responses:** Stream assistant replies over Server-Sent Events (SSE), with dish cards displayed as discovery results arrive.
+- **Tool activity trace:** Show the current step, outcome details and execution duration in the chat.
+- **Preference memory:** Support requests such as "my usual" using the user's previous orders and most frequently ordered restaurant.
 
-**Commerce and safety**
+### Commerce and checkout
 
-- Server-side enforcement of diet and declared allergens on every dish shown, added or checked out: a dish whose declared allergens intersect the profile is rejected, while a dish with no declared allergens simply declares none and is not blocked on allergen grounds. Per-request price caps stated in the conversation (for example "under ₹300") are applied during discovery; the stored profile budget (`defaultBudget`) is saved through settings, the eval-token endpoint and `update_preferences`, but the agent context loader does not load it and cart/checkout do not enforce it dish by dish.
-- Orders are placed only after an itemised preview and an explicit approval tap. Confirmation ids are user-bound, expire after 10 minutes, and are single-use.
-- Orders above ₹2,000 need an extra explicit total confirmation.
-- The LLM never gets `place_order`. Placement is a deterministic node that runs only after approval.
-- Restaurant and dish text is treated as untrusted data, not instructions: the system prompt says so explicitly, the LLM is bound to structured tool schemas and backend guard hooks (known ids only, re-filtered menus, no `place_order`), and decisions use backend ids, prices and allergen fields rather than description text. There is no separate description-text sanitizer, and instructions hiding in menu descriptions are ignored.
-- Carts are single-restaurant, user-scoped, and every price comes from the backend.
+- Server-side menu discovery, cart management, checkout previews and order management.
+- Single-restaurant, user-scoped carts.
+- Backend-calculated item prices, delivery fees and totals.
+- Itemised checkout preview followed by an explicit approval action.
+- Single-use, user-bound confirmation IDs that expire after 10 minutes.
+- Additional explicit total confirmation for orders above ₹2,000.
+- Order tracking, cancellation and reorder flows.
 
-**Web app**
+### Safety and policy enforcement
 
-- Landing page that explains the flow and entry points.
-- Chat with structured recommendation cards, cart panel, approval card and retryable errors.
-- Orders page with a live status stepper (Placed to Delivered), status timeline fetched from the backend, cancel with reason, and reorder.
-- Settings for profile, delivery address, diet, allergens, usual budget, spice preference and notification preference.
-- Three-column chat workspace: warm zinc-50 sidebar and cart panels around a white chat column with hairline borders, burnt-orange primary actions, high-contrast chat typography, and serif display headings. The landing page keeps the original editorial ivory/forest artwork.
+- Diet and declared-allergen checks are enforced by the backend during discovery, cart operations and checkout.
+- Request-level price caps are applied during discovery when a user states a limit, such as "under ₹300".
+- The LLM cannot call `place_order`; order placement is handled by a deterministic backend path after approval.
+- Restaurant and dish descriptions are treated as untrusted data, not instructions.
+- User data, carts, conversations and orders are scoped to the authenticated user.
 
-## How ordering works
+**Important limitation:** A dish with an empty declared-allergen list is treated as having no allergens declared by the catalogue. This is not proof that the dish is allergen-free. The stored profile `defaultBudget` is saved, but is not currently loaded into the agent context or enforced dish by dish in cart and checkout.
 
-1. You describe what you want, including constraints in the same sentence: "Spicy paneer under ₹300, no peanuts, I'm vegetarian."
-2. Genie loads your profile, diet, allergens, city, cart and past orders, then interprets the request against that context.
-3. Matching dishes are filtered on the server by diet, allergens, price, availability and prep time.
-4. Cards show the real dishes. Add with the card buttons or by chatting ("add the second one").
-5. Checkout builds a preview with subtotal, delivery fee and total. Fees are calculated by the backend.
-6. You approve or reject the preview. Only approval places the order.
-7. Track or cancel in chat or on the Orders page. Statuses refresh from the backend.
+### Web application
+
+- Landing page introducing the product and ordering flow.
+- Chat workspace with recommendation cards, cart panel and approval card.
+- Orders page with status timeline, cancellation and reorder.
+- Settings for profile, delivery address, diet, allergens, budget, spice and notification preferences.
+
+## How it works
+
+1. **Describe your meal.** Include preferences and constraints in the same message.
+2. **Load context.** Genie loads the authenticated user's profile, location, cart and relevant order history.
+3. **Discover dishes.** The backend searches menus and applies the supported diet, allergen, price, availability and preparation-time filters.
+4. **Build your cart.** Add items using the recommendation cards or natural-language follow-ups.
+5. **Preview checkout.** The backend calculates the subtotal, delivery fee and total.
+6. **Approve the order.** The order is placed only after the user approves the preview. High-value orders require an additional total confirmation.
+7. **Track the order.** View status, cancel eligible orders or reorder from chat or the Orders page.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    U["User"] --> C["External MCP assistant"]
-    U --> G["Genie web app (Next.js)"]
-    C --> MCP["MCP server (Streamable HTTP)"]
-    G --> AGENT["Genie agent (LangGraph)"]
+    U[User] --> WEB[Genie web app - Next.js]
+    U --> EXT[External MCP-compatible assistant]
+
+    WEB --> AGENT[Genie agent - LangGraph]
+    EXT --> MCP[MCP server - Streamable HTTP]
     AGENT --> MCP
-    MCP --> API["Commerce API (Express)"]
-    API --> AUTH["Auth and profiles"]
-    API --> CAT["Restaurants and menus"]
-    API --> CART["Cart"]
-    API --> CO["Checkout preview and approval"]
-    API --> ORD["Orders"]
-    AUTH --> DB[("PostgreSQL")]
-    CAT --> DB
+
+    MCP --> API[Commerce API - Express]
+    WEB --> API
+
+    API --> AUTH[Auth and profiles]
+    API --> MENU[Restaurants and menus]
+    API --> CART[Cart]
+    API --> CHECKOUT[Checkout and approval]
+    API --> ORDERS[Orders]
+
+    AUTH --> DB[(PostgreSQL)]
+    MENU --> DB
     CART --> DB
-    CO --> DB
-    ORD --> DB
-    AGENT -.->|"thread checkpoints"| DB
+    CHECKOUT --> DB
+    ORDERS --> DB
+    AGENT -. thread checkpoints .-> DB
 ```
 
-Order lifecycle:
+### Agent design
 
-```mermaid
-stateDiagram-v2
-    [*] --> PLACED
-    PLACED --> ACCEPTED
-    ACCEPTED --> PREPARING
-    PREPARING --> OUT_FOR_DELIVERY
-    OUT_FOR_DELIVERY --> DELIVERED
-    PLACED --> CANCELLED
-    ACCEPTED --> CANCELLED
-```
+The LangGraph implementation lives in `apps/api/src/modules/agent/`. Each chat turn loads authenticated context and then follows one of two execution paths:
 
-## Agent design
+- **Tool-loop path:** When a tool-calling LLM is configured, `agent_loop` discovers and calls MCP tools step by step. The loop is limited to six rounds and backend guard hooks validate every call.
+- **Understanding-first fallback:** When the tool loop is unavailable, the agent interprets the request using a structured, Zod-validated schema, applies deterministic policy checks, executes tools and validates the results.
 
-The graph lives in `apps/api/src/modules/agent/` and runs per chat turn. `load_context` is shared; then the graph takes exactly one of two paths depending on the configured LLM, and both converge on `validate_results` → `response`:
+Both paths converge on result validation and response generation.
 
-| Node                                                      | Type                            | Job                                                                                                                                                                                                                                                                   |
-| --------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `load_context`                                            | Deterministic                   | Loads profile (diet, allergens, city, latitude/longitude — not `defaultBudget`), usual-from-past-orders, from the authenticated user only. Failures become a policy error, never a guess. Routes to `agent_loop` when the LLM can drive a tool loop, otherwise to `understand_request`.               |
-| `agent_loop`                                              | LLM tool loop (guarded)         | The LLM discovers and calls MCP tools step by step (max 6 rounds, 5s per model step; independent calls batched, several `get_menu` calls in parallel). Backend guard hooks vet every call: only tool-returned ids count, diet/allergen filters come from loaded facts, and `place_order` is never bound. A preview result hands off to `approval` instead of concluding; a local `ask_clarification` call runs alone (never batched with MCP tools), stops the loop, and asks the user one question instead of guessing. |
-| `understand_request`                                      | LLM (structured, Zod-validated) | Fallback path only. One call that interprets the complete message: goal, intent, entities, constraints, reference resolution from conversation facts. Never executes anything. Heuristic fallback with the same schema when no key is configured or the call fails or times out (3s cap). |
-| `validate_context`                                        | Deterministic policy            | Fallback path only. Merges profile allergens with request constraints (union, never override), canonicalises city, applies per-request budget caps (a budget stated in the request is treated as `maxPricePerItem` for discovery/cart/menu intents; profile `defaultBudget` is not loaded here), drops hallucinated dish ids, decides clarification.                                                                                               |
-| `tool_execution` / `checkout_preview` / `order_placement` | Deterministic                   | Fallback path (and shared checkout/placement). Calls MCP tools with real database ids. Discovery, cart, tracking, cancellation, preference updates, usual re-add. Menu fetches run in parallel windows.                                                                                                              |
-| `validate_results`                                        | Deterministic                   | Verifies outcomes before replying: recommendations exist and respect price caps, cart/order results are real, errors carry a specific message. Unverifiable success is downgraded to an error.                                                                        |
-| `response`                                                | Template, plus conditional LLM  | Deterministic wording from backend facts, streamed word by word. A second LLM call runs only for recommendation outcomes where natural phrasing adds value, with the template as fallback.                                                                            |
+| Node | Responsibility |
+| --- | --- |
+| `load_context` | Loads authenticated profile, location, cart and order context. |
+| `agent_loop` | Runs the guarded LLM tool loop, with a maximum of six rounds. |
+| `understand_request` | Parses the complete request into structured intent, entities and constraints. |
+| `validate_context` | Applies deterministic policy, merges allergen constraints and resolves clarification needs. |
+| `tool_execution` | Executes supported discovery, cart, tracking, cancellation and preference operations. |
+| `checkout_preview` | Creates the itemised preview and pauses for user approval. |
+| `order_placement` | Places an order only after the approval path succeeds. |
+| `validate_results` | Checks tool outcomes against backend facts before replying. |
+| `response` | Streams a response based on validated results, with conditional LLM phrasing. |
 
-Checkout preview pauses the graph on an approval interrupt. Only an authenticated `POST /api/agent/approve` with the exact expected total can approve it into deterministic placement — chat text never approves. While approval is pending, a standalone confirmation (for example "yes") keeps the preview waiting and re-reminds the user to use the approval card, a standalone rejection (for example "no" or "dismiss") resumes with `approved: false` and streams the dismissal, and any other new request silently drains the paused preview (resumed with `approved: false`, without streaming that drained reply) and then runs as a normal new turn on the same thread; an expired preview is drained rather than re-shown. Chat runs over SSE at `POST /api/agent/chat`; events are `message_start`, `status`, `tool_start`, `tool_result` (with duration and outcome detail), `recommendations`, `checkout_preview`, `approval_required`, `clarification_required`, `message_delta`, `error` and `message_complete`. Conversation state is checkpointed per thread in PostgreSQL, so threads survive API restarts.
+Checkout approval is not inferred from chat text. An authenticated `POST /api/agent/approve` request with the expected total is required. A standalone "yes" does not approve an order; the user must use the approval card.
 
-In the web UI, settled assistant text is rendered presentation-only (`apps/web/lib/chat-display.ts`): raw UUIDs become short order ids (for example `#58417A`), Confirmation IDs are never shown, ISO timestamps become local times or relative expiries ("Expires in 9 mins"), order-placed replies render as compact receipt cards with a status pill and a Track Order link, and order previews render as itemised receipts. This never changes SSE events, APIs or auth.
+Chat runs through `POST /api/agent/chat` and streams events over SSE. Events include `message_start`, `status`, `tool_start`, `tool_result`, `recommendations`, `checkout_preview`, `approval_required`, `clarification_required`, `message_delta`, `error` and `message_complete`.
 
-## MCP tools
+Conversation state is checkpointed per thread in PostgreSQL, allowing threads to survive API restarts.
 
-The MCP server (`apps/api/src/modules/mcp/`) exposes **10 tools**: the **8 required ordering tools** (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) plus 2 additional tools (`list_orders`, `update_preferences`). Every call runs with the signed-in user's bearer token, so data isolation matches the REST API.
+## MCP integration
 
-| Tool                 | Purpose                                                               |
-| -------------------- | --------------------------------------------------------------------- |
-| `search_restaurants` | Query the restaurant catalogue by city, cuisine or name               |
-| `get_menu`           | Get a restaurant menu with search, diet, Jain and allergen filters    |
-| `add_to_cart`        | Add a dish by id, rechecking profile rules on the server              |
-| `view_cart`          | Read the current cart                                                 |
-| `preview_order`      | Build a validated preview with totals and a one-time confirmation id  |
-| `place_order`        | Place an approved order. Never exposed to the LLM; approval node only |
-| `track_order`        | Get live order status and history                                     |
-| `cancel_order`       | Cancel an eligible order, with an optional reason                     |
-| `list_orders`        | List the user's past orders (newest first) with dish ids, so clients can resolve tracking, cancellation or "my usual" from real order ids |
-| `update_preferences` | Save lasting preferences (diet, city, budget, allergens to avoid merged in, spice); per-request constraints stay in the conversation |
+The MCP server is implemented in `apps/api/src/modules/mcp/` and exposes ten tools. The eight core ordering tools are supplemented by order listing and preference updates.
 
-### Getting a test token
+| Tool | Purpose |
+| --- | --- |
+| `search_restaurants` | Search the restaurant catalogue by city, cuisine or name. |
+| `get_menu` | Retrieve a restaurant menu with supported search and dietary filters. |
+| `add_to_cart` | Add a dish by ID, rechecking profile rules on the server. |
+| `view_cart` | Read the current cart. |
+| `preview_order` | Create a validated checkout preview and confirmation ID. |
+| `place_order` | Place an approved order. Not exposed to the LLM. |
+| `track_order` | Retrieve order status and history. |
+| `cancel_order` | Cancel an eligible order, optionally with a reason. |
+| `list_orders` | List the authenticated user's previous orders. |
+| `update_preferences` | Save lasting profile preferences. |
 
-External MCP clients need a bearer token for the signed-in user. For evaluation, `POST /api/eval/token` creates a fresh evaluation user and profile on every call and returns the raw token once (only its SHA-256 hash is stored). The request schema is strict — all four fields are required and unknown fields are rejected with 400: `diet` (`veg`, `nonveg`, `jain` or `eggetarian`), `allergens` (array of strings, up to 20, lower-cased and de-duplicated), `city` (string, 1–100 characters) and `budget` (integer rupees, 0–100,000, stored as the profile `defaultBudget`). The endpoint returns HTTP **201**, is rate-limited to **20 requests per 15 minutes per IP**, and tokens expire after 7 days by default (`EVAL_TOKEN_EXPIRES_DAYS`, default `7`).
+Every MCP call uses the signed-in user's bearer token, keeping data isolation consistent with the REST API.
+
+### Create an evaluation token
+
+For testing external MCP clients, the API provides `POST /api/eval/token`. Each successful request creates a fresh evaluation user and profile and returns the raw bearer token once. Only its SHA-256 hash is stored.
+
+All four request fields are required:
+
+| Field | Accepted value |
+| --- | --- |
+| `diet` | `veg`, `nonveg`, `jain` or `eggetarian` |
+| `allergens` | Array of up to 20 strings; values are lower-cased and de-duplicated |
+| `city` | String of 1–100 characters |
+| `budget` | Integer rupees from 0 to 100,000; stored as `defaultBudget` |
+
+The endpoint returns `201`, is limited to 20 requests per 15 minutes per IP, and issues tokens that expire after seven days by default. Configure the lifetime with `EVAL_TOKEN_EXPIRES_DAYS`.
 
 ```bash
 curl -s -X POST http://localhost:5000/api/eval/token \
@@ -153,162 +187,200 @@ curl -s -X POST http://localhost:5000/api/eval/token \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
 
+Example response:
+
 ```json
-{ "token": "..." }
+{
+  "token": "<your-evaluation-token>"
+}
 ```
 
-Point an MCP client at the Streamable HTTP endpoint with that token as a bearer header:
+Configure an MCP client to use the Streamable HTTP endpoint:
 
 ```json
 {
   "mcpServers": {
     "twiggy-genie": {
       "url": "http://localhost:5000/mcp",
-      "headers": { "Authorization": "Bearer <token>" }
+      "headers": {
+        "Authorization": "Bearer <your-evaluation-token>"
+      }
     }
   }
 }
 ```
 
-Evaluation profiles have no saved delivery address or coordinates, so `preview_order` needs a completed profile address (for example a JWT user with an address saved in Settings) or the deterministic runner's seeded delivery point.
+**Evaluation profile note:** Evaluation profiles do not have a saved delivery address or coordinates. `preview_order` therefore needs a completed profile address (for example, a JWT user with an address saved in Settings) or the deterministic runner's seeded delivery point.
 
-## Safety rules
+## Safety model and known limitations
 
-- Diet and declared-allergen rules are enforced by the backend on search, add-to-cart and checkout: a dish whose declared allergens intersect the profile allergens is rejected (case-insensitive), while a dish with an empty allergen list declares none and passes the allergen check — an empty list is not treated as proof of safety. Per-request price caps stated to the agent are applied during discovery, but the stored profile `defaultBudget` is not enforced dish by dish in cart or checkout. LLM output cannot override diet/allergen rules.
-- Prices, fees and totals are computed server-side. The agent never invents numbers.
-- `place_order` requires a valid, unexpired, single-use confirmation id bound to the user and cart snapshot.
-- Totals above ₹2,000 require a separate explicit confirmation of the exact total.
-- Session cookies are HttpOnly. The frontend never stores tokens; every request sends credentials and session state comes from `GET /api/auth/me`.
-- Users can only access their own conversations, carts and orders. Cross-user access returns the same 404 as a missing record.
-- Menu and restaurant text is untrusted input, framed as data (never instructions) in the system prompt; decisions use structured tool schemas, backend ids/prices/allergen fields and guard hooks rather than description text, and there is no separate description-text sanitizer. Embedded instructions in descriptions are ignored by design (and covered by tests).
+- Diet and declared-allergen rules are checked by the backend during search, add-to-cart and checkout. A dish is rejected when its declared allergens intersect the user's profile allergens.
+- An empty allergen list means the catalogue declares no allergens for that dish; it does not establish that the dish is safe for a person with an allergy.
+- Request-level price limits are applied during discovery. The profile's stored `defaultBudget` is not currently enforced dish by dish in cart or checkout.
+- Prices, fees and totals are calculated by the backend.
+- Order placement requires a valid, unexpired, single-use confirmation ID bound to the user and cart snapshot.
+- Orders above ₹2,000 require a separate explicit confirmation of the exact total.
+- Session cookies are HttpOnly. The frontend does not store tokens; requests use credentials and session state is read from `GET /api/auth/me`.
+- Users can access only their own conversations, carts and orders. Cross-user access returns the same `404` response as a missing record.
+- Menu and restaurant text is treated as untrusted input. The system prompt, structured tool schemas and backend guard hooks are used to prevent descriptions from acting as instructions. There is no separate description-text sanitizer.
 
 ## Getting started
 
-Prerequisites:
+### Prerequisites
 
 - Node.js 24 or newer
-- pnpm 11 (via Corepack: `corepack enable`)
+- pnpm 11 (enable Corepack with `corepack enable`)
 - PostgreSQL 14 or newer
-- Optional: a Gemini API key. Without one the agent uses its deterministic heuristic understanding and template replies.
+- Optional: Gemini API key. Without it, the agent uses heuristic request understanding and template replies.
+
+### Installation
 
 ```bash
 git clone https://github.com/0xashishtiwari/twiggy-genie.git
 cd twiggy-genie
 
+corepack enable
 pnpm install
 
-# Backend environment
+# Configure the API
 cp apps/api/.env.example apps/api/.env
-# edit DATABASE_URL and set a JWT_SECRET of at least 32 characters
+# Set DATABASE_URL and a JWT_SECRET of at least 32 characters.
 
-# Frontend environment
+# Configure the web app
 cp apps/web/.env.example apps/web/.env.local
 
-# Database: create the database named in DATABASE_URL, then migrate and seed
+# Create the PostgreSQL database named in DATABASE_URL, then migrate and seed it.
 pnpm --filter api db:migrate
 pnpm --filter api exec tsx prisma/seed.ts
 
-# Run everything (web on :3000, api on :5000) or start apps separately
+# Start the web app and API.
 pnpm dev
 ```
 
-Useful URLs once running:
+### Local URLs
 
-- Web app: http://localhost:3000
-- API: http://localhost:5000 (health at `/health`)
-- MCP endpoint: http://localhost:5000/mcp (Streamable HTTP, Bearer token required)
+| Service | URL |
+| --- | --- |
+| Web application | `http://localhost:3000` |
+| API | `http://localhost:5000` |
+| API health check | `http://localhost:5000/health` |
+| MCP endpoint | `http://localhost:5000/mcp` |
+
+The MCP endpoint requires a bearer token.
 
 ## Environment variables
 
-Backend (`apps/api/.env`):
+### API — `apps/api/.env`
 
-| Variable                  | Required | Purpose                                                                     |
-| ------------------------- | -------- | --------------------------------------------------------------------------- |
-| `DATABASE_URL`            | Yes      | PostgreSQL connection string (also used for LangGraph checkpoints)          |
-| `JWT_SECRET`              | Yes      | Session signing secret, at least 32 characters                              |
-| `PORT`                    | No       | API port, default `5000`                                                    |
-| `NODE_ENV`                | No       | `development` or `production`                                               |
-| `WEB_URL`                 | No       | Allowed credentialled CORS origin, default `http://localhost:3000`          |
-| `JWT_EXPIRES_IN`          | No       | Access token lifetime, default `15m`                                        |
-| `EVAL_TOKEN_EXPIRES_DAYS` | No       | Evaluation token lifetime in days, default `7`                              |
-| `GEMINI_API_KEY`          | No       | Enables LLM understanding and phrasing. Without it, heuristic fallback runs |
-| `GEMINI_MODEL`            | No       | Gemini model id, default `gemini-3.5-flash-lite`                            |
-| `MCP_SERVER_URL`          | No       | MCP endpoint the agent calls, defaults to `http://127.0.0.1:<PORT>/mcp`     |
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection string; also used for LangGraph checkpoints. |
+| `JWT_SECRET` | Yes | Session signing secret, at least 32 characters. |
+| `PORT` | No | API port. Defaults to `5000`. |
+| `NODE_ENV` | No | Runtime environment, such as `development` or `production`. |
+| `WEB_URL` | No | Allowed credentialed CORS origin. Defaults to `http://localhost:3000`. |
+| `JWT_EXPIRES_IN` | No | Access-token lifetime. Defaults to `15m`. |
+| `EVAL_TOKEN_EXPIRES_DAYS` | No | Evaluation-token lifetime in days. Defaults to `7`. |
+| `GEMINI_API_KEY` | No | Enables LLM request understanding and response phrasing. |
+| `GEMINI_MODEL` | No | Gemini model ID. Defaults to `gemini-3.5-flash-lite`. |
+| `MCP_SERVER_URL` | No | MCP endpoint used by the agent. Defaults to `http://127.0.0.1:<PORT>/mcp`. |
 
-Frontend (`apps/web/.env.local`):
+### Web — `apps/web/.env.local`
 
-| Variable              | Required | Purpose                                                                                                                                                    |
-| --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_API_URL` | No       | Backend origin. Defaults to `http://localhost:5000`. The app appends `/api` when missing and shows connection errors instead of mock data when unreachable |
+| Variable | Required | Description |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | No | Backend origin. Defaults to `http://localhost:5000`. The app appends `/api` when missing and shows connection errors if the API is unreachable. |
 
 ## Scripts
 
-Root (Turborepo wires both apps):
+Run these commands from the repository root.
 
-| Command            | What it does                                 |
-| ------------------ | -------------------------------------------- |
-| `pnpm dev`         | Run web and api in watch mode                |
-| `pnpm build`       | Build both apps                              |
-| `pnpm lint`        | Lint both apps                               |
-| `pnpm check-types` | Typecheck both apps                          |
-| `pnpm format`      | Format TypeScript and Markdown with Prettier |
+| Command | Description |
+| --- | --- |
+| `pnpm dev` | Run the web app and API in development mode. |
+| `pnpm build` | Build both applications. |
+| `pnpm lint` | Lint both applications. |
+| `pnpm check-types` | Type-check both applications. |
+| `pnpm format` | Format TypeScript and Markdown with Prettier. |
 
-API (`pnpm --filter api <script>`): `dev`, `build`, `start`, `lint`, `check-types`, `test`, `eval`, `db:generate`, `db:migrate`, `db:deploy`, `db:studio`.
+Application-specific scripts:
 
-Web (`pnpm --filter web <script>`): `dev` (port 3000), `build`, `start`, `lint`, `check-types`, `test`.
+- API: `pnpm --filter api <script>` — `dev`, `build`, `start`, `lint`, `check-types`, `test`, `eval`, `db:generate`, `db:migrate`, `db:deploy`, `db:studio`.
+- Web: `pnpm --filter web <script>` — `dev`, `build`, `start`, `lint`, `check-types`, `test`.
 
 ## Testing and evaluation
 
-```bash
-pnpm --filter api test      # backend suite (agent, MCP, cart, checkout, orders, auth, evaluation)
-pnpm --filter web test      # frontend unit tests (SSE parser, recommendations, API helpers)
-pnpm --filter api run eval  # 40-intent deterministic evaluation runner against a running server
+Run the automated suites:
 
-# Live Gemini agent evaluation (real model + seeded catalogue; costs LLM tokens, writes apps/api/src/modules/agent/evaluation-results/)
+```bash
+pnpm --filter api test
+pnpm --filter web test
+pnpm --filter api run eval
+```
+
+The deterministic evaluation runner uses a fixed executor policy without an LLM. The live agent evaluation uses a real Gemini model and a seeded catalogue; it consumes LLM tokens and writes results under `apps/api/src/modules/agent/evaluation-results/`.
+
+To run the live agent evaluation:
+
+```bash
 AGENT_EVAL_LIVE=1 pnpm --filter api exec vitest run tests/agent-evaluation.test.ts -t "live agent evaluation"
 ```
 
-Last recorded full local run (not re-run for this README update): API suite 179 passed and 1 skipped across 13 files (covering discovery, the LLM tool loop and its guard hooks, multi-turn references, usual-order memory, approval security, prompt injection in seeded descriptions, and HTTP SSE). Web suite: 19 passed across 4 files. At that recorded run, lint and typecheck were clean in both apps, and both production builds passed.
+### Recorded test results
 
-Latest recorded evaluation metrics (from the saved result files; the two runners measure different things, so "task success" is each runner's own completion/pass rate):
+The following are the last recorded local results included in the project notes. They have **not been rerun as part of this README revision**.
 
-| Runner | Cases | Task success | Constraint violations | Avg tool calls | Latency | Cost |
-| ------ | ----- | ------------ | --------------------- | -------------- | ------- | ---- |
-| Deterministic MCP eval runner (no LLM) | 40 intents | 42.5% (17/40 passed) | 0 dietary, 0 allergen | 7.65 | 19196 ms avg | $0 |
-| Live Gemini agent eval | 55 cases (67 steps) | 100% completed (55/55; 98.5% intent accuracy) | 0 dietary, 0 allergen | Not yet recorded | 1500 ms avg | Not yet recorded |
+- API suite: 179 passed, 1 skipped across 13 files.
+- Web suite: 19 passed across 4 files.
+- At that recorded run, lint, type checks and both production builds passed.
 
-Sources: deterministic row from `apps/api/src/modules/evaluation/results/evaluation-results.json` (generated 2026-12-25T17:56:15.871Z); live row from `apps/api/src/modules/agent/evaluation-results/agent-evaluation-results.json` (generated 2026-12-25T19:00:07.977Z). The live aggregate report records no average tool-call count and no cost: per-step `toolCalls` are empty in that file, and the Gemini cost estimator (`estimateGeminiCostUsd` in `apps/api/src/modules/agent/agent.module.ts`) returns `null` until verified per-model rates are added, so those two live cells are marked "Not yet recorded" rather than estimated.
+### Recorded evaluation metrics
 
-Recorded failure example: in that saved deterministic run, intents 21–40 all failed with `eval token creation failed (429)` once token creation hit the 20-per-15-minutes limit, which is part of why only 17/40 passed despite zero diet/allergen violations. The runner now documents bounded 429 retries and that bulk live runs need a `NODE_ENV=test` server (where the limiter is raised ×1000 by design), because a development-mode server otherwise caps a 40-intent run part-way through.
+The deterministic MCP runner and live Gemini agent evaluation measure different things. Their success figures should not be compared as if they were the same metric.
 
-The deterministic evaluation runner (`apps/api/src/modules/evaluation/`) executes 40 intents against the real backend and MCP server with a fixed executor policy (no LLM), then writes JSON and Markdown reports to `apps/api/src/modules/evaluation/results/`. A separate agent-level evaluation lives in `apps/api/src/modules/agent/agent-evaluation.ts` with recorded reports in `apps/api/src/modules/agent/evaluation-results/`. The first recorded deterministic run passed 17 of 40 intents with zero diet or allergen violations; several failures trace to documented dataset constraints rather than runtime errors. Details and per-intent results are in `apps/api/src/modules/evaluation/README.md`.
+| Runner | Cases | Recorded result | Constraint violations | Avg. tool calls | Latency | Cost |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Deterministic MCP runner (no LLM) | 40 intents | 42.5% passed (17/40) | 0 dietary, 0 allergen | 7.65 | 19,196 ms avg. | $0 |
+| Live Gemini agent evaluation | 55 cases / 67 steps | 55/55 completed; 98.5% intent accuracy | 0 dietary, 0 allergen | Not recorded | 1,500 ms avg. | Not recorded |
 
-Note on latency work already in: menu fetches run in parallel windows, Gemini calls are time-capped with deterministic fallbacks, replies stream word by word, and dish cards render as soon as discovery results arrive instead of waiting for the full turn. The server log prints per-turn `latencyMs` and per-tool durations (`[agent] thread=... outcome=... tools=... latencyMs=...`), which is the fastest way to see where a slow turn spent its time.
+The deterministic run recorded on 2026-12-25 failed intents 21–40 after evaluation-token creation hit the endpoint's `429` rate limit. This affected the completion rate; the run recorded zero dietary or allergen violations. The runner documents bounded retries for `429` responses. Bulk runs should use a `NODE_ENV=test` server, where the rate limit is raised for testing.
+
+The live evaluation report does not include a reliable average tool-call count or cost. Cost is not estimated until verified per-model rates are configured. These values are intentionally shown as **not recorded**, rather than estimated.
+
+For per-intent results and evaluation details, see `apps/api/src/modules/evaluation/README.md`.
+
+### Latency notes
+
+The implementation already uses parallel menu-fetch windows, time-capped Gemini calls with deterministic fallbacks, streamed replies and early rendering of dish cards. API logs include per-turn latency and per-tool durations:
+
+```text
+[agent] thread=... outcome=... tools=... latencyMs=...
+```
 
 ## Project structure
 
 ```text
 twiggy-genie/
 ├── apps/
-│   ├── web/            # Next.js app: landing, chat, orders, settings, cart
-│   │   ├── app/        # Routes: /, /chat, /orders, /settings, /login, /signup
-│   │   ├── components/ # landing, chat, cards, layout, views, auth, ui
-│   │   ├── hooks/      # use-chat (SSE consumption, threads, approval)
-│   │   └── lib/        # API clients, SSE parser, chat-display receipt formatting, store, types, utils
-│   └── api/            # Express API: commerce, MCP server, agent
-│       ├── prisma/     # Schema, migrations, seed (120 restaurants, 3,000 dishes)
+│   ├── web/                    # Next.js app: landing, chat, orders, settings
+│   │   ├── app/                # App routes
+│   │   ├── components/         # Landing, chat, cards, layout and UI
+│   │   ├── hooks/              # Chat, SSE, threads and approval
+│   │   └── lib/                # API clients, parser, state, types and utilities
+│   └── api/                    # Express API: commerce, MCP and agent
+│       ├── prisma/             # Schema, migrations and seed data
 │       ├── src/modules/
-│       │   ├── agent/  # LangGraph agent: context, agent tool loop, understanding fallback, policy, execution, response
-│       │   ├── mcp/    # MCP server and its ten tools
-│       │   ├── evaluation/   # 40-intent deterministic evaluation runner
-│       │   └── auth/ users/ restaurants/ menu/ cart/ checkout/ orders/
-│       └── tests/      # Vitest + Supertest suites (fake Prisma, stub LLM)
+│       │   ├── agent/          # LangGraph agent and evaluation
+│       │   ├── mcp/            # MCP server and tools
+│       │   ├── evaluation/     # Deterministic evaluation runner
+│       │   └── ...             # Auth, users, menus, cart, checkout and orders
+│       └── tests/              # Vitest and Supertest suites
 ├── packages/
-│   ├── ui/             # Shared UI primitives (button, card, code)
-│   ├── eslint-config/  # Shared ESLint config
-│   └── typescript-config/  # Shared TS configs
-├── dataset/            # Source catalogue dataset used by the seed
-├── docs/assets/        # Animated SVG artwork used by this README
+│   ├── ui/                     # Shared UI primitives
+│   ├── eslint-config/          # Shared ESLint configuration
+│   └── typescript-config/      # Shared TypeScript configuration
+├── dataset/                    # Source catalogue dataset
+├── docs/assets/                # README artwork
 ├── turbo.json
 ├── pnpm-workspace.yaml
 └── package.json
@@ -316,9 +388,20 @@ twiggy-genie/
 
 ## Roadmap
 
-Done: monorepo, Prisma schema and migrations, seeded catalogue, auth and profiles, commerce API, MCP server with all ten tools, Genie agent (LLM tool loop with understanding fallback) with streaming replies and tool trace, multi-turn context and preference memory, approval-gated checkout, orders with live tracking, three-column chat workspace with receipt-card chat rendering, evaluation suite including a recorded live Gemini agent evaluation run (see Testing and evaluation).
+- [x] Monorepo, database schema, migrations and seeded catalogue
+- [x] Authentication, profiles and commerce API
+- [x] MCP server with ten tools
+- [x] LangGraph agent with guarded tool loop and fallback path
+- [x] Streaming chat, tool trace and multi-turn context
+- [x] Approval-gated checkout and order management
+- [x] Automated tests and recorded live agent evaluation
+- [ ] Production deployment (hosted database, web app and API)
+- [ ] External MCP client smoke tests (MCP Inspector and a hosted assistant)
 
-Next:
+## Contributing
 
-- [ ] Production deployment (hosted database, web and API builds)
-- [ ] External MCP client smoke tests (Inspector and one hosted assistant)
+Contributions, bug reports and ideas are welcome. If you find an issue, please open a GitHub issue with steps to reproduce it and any relevant logs. For changes, open a pull request with a concise description and the tests you ran.
+
+## License
+
+Add the repository's chosen license here before publishing or accepting external contributions.
