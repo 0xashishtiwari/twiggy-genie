@@ -224,17 +224,63 @@ describe("POST /api/checkout/preview", () => {
     expect(res.body.message).toContain("peanut");
   });
 
-  it("requires a saved delivery address and coordinates", async () => {
+  it("falls back to a derived delivery point when the profile has no address/coords", async () => {
     const { token, userId } = await createUser("noaddr@example.com");
     await addToCart(token, "D0001");
 
-    setProfile(userId, { deliveryAddress: null });
-    const noAddress = await preview(token, 400);
-    expect(noAddress.body.message).toContain("address");
+    setProfile(userId, { deliveryAddress: null, latitude: null, longitude: null });
+    const derived = await preview(token);
+    expect(derived.body.data.deliveryAddress).toContain("Bengaluru");
 
-    setProfile(userId, { deliveryAddress: "Home, Bengaluru", latitude: null });
-    const noCoords = await preview(token, 400);
-    expect(noCoords.body.message).toContain("coordinates");
+    // The confirmation placed from that preview succeeds with the same
+    // derived delivery point.
+    const placed = await request(app)
+      .post("/api/checkout/confirm")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ confirmationId: derived.body.data.confirmationId })
+      .expect(201);
+    expect(placed.body.data.status).toBe("PLACED");
+    expect(placed.body.data.deliveryAddress).toContain("Bengaluru");
+  });
+
+  it("uses a saved address with derived coordinates when coords are missing", async () => {
+    const { token, userId } = await createUser("nocoords@example.com");
+    await addToCart(token, "D0001");
+
+    setProfile(userId, { deliveryAddress: "Home, Bengaluru", latitude: null, longitude: null });
+    const res = await preview(token);
+    expect(res.body.data.deliveryAddress).toBe("Home, Bengaluru");
+    expect(res.body.data.estimatedDeliveryMinutes).toBeGreaterThan(0);
+  });
+
+  it("saves explicitly supplied delivery details and uses them at confirm", async () => {
+    const { token, userId } = await createUser("override@example.com");
+    await addToCart(token, "D0001");
+    setProfile(userId, { deliveryAddress: null, latitude: null, longitude: null });
+
+    const res = await request(app)
+      .post("/api/checkout/preview")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        deliveryAddress: "Hostel Block B, Bengaluru",
+        latitude: 12.99,
+        longitude: 77.6,
+      })
+      .expect(201);
+    expect(res.body.data.deliveryAddress).toBe("Hostel Block B, Bengaluru");
+
+    const profile = getFake().__profiles.find(
+      (p: { userId: string }) => p.userId === userId,
+    );
+    expect(profile.deliveryAddress).toBe("Hostel Block B, Bengaluru");
+    expect(profile.latitude).toBe(12.99);
+
+    const placed = await request(app)
+      .post("/api/checkout/confirm")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ confirmationId: res.body.data.confirmationId })
+      .expect(201);
+    expect(placed.body.data.deliveryAddress).toBe("Hostel Block B, Bengaluru");
   });
 });
 

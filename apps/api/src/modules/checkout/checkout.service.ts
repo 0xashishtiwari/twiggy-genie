@@ -125,30 +125,93 @@ function assertRestaurantOpen(restaurant: {
   }
 }
 
-function requireDeliveryDetails(profile: {
+/** Optional per-preview delivery details (REST body / MCP tool args). */
+export interface DeliveryDetailsInput {
+  deliveryAddress?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+interface DeliveryDetails {
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+type ProfileDeliveryFields = {
+  city: string;
   deliveryAddress: string | null;
   latitude: number | null;
   longitude: number | null;
-}): { address: string; latitude: number; longitude: number } {
-  if (!profile.deliveryAddress?.trim()) {
-    throw ApiError.badRequest(
-      "Delivery address is required. Add one in Settings before checkout.",
-    );
+};
+
+/**
+ * Fallback delivery point when the profile has none (fresh signup,
+ * or an MCP evaluation user who can never open Settings): the
+ * average coordinates of the city's restaurants — the same seeding
+ * the evaluation runner applies — or the cart restaurant's own
+ * coordinates when the city has no catalogue restaurants.
+ */
+async function deriveFallbackCoords(
+  client: DbClient,
+  city: string,
+  restaurant: { lat: number; lng: number },
+): Promise<{ latitude: number; longitude: number }> {
+  const trimmed = city.trim();
+  if (trimmed.length > 0) {
+    const rows = await client.restaurant.findMany({
+      where: { city: { equals: trimmed, mode: "insensitive" } },
+      select: { lat: true, lng: true },
+    });
+    if (rows.length > 0) {
+      return {
+        latitude: rows.reduce((sum, row) => sum + row.lat, 0) / rows.length,
+        longitude: rows.reduce((sum, row) => sum + row.lng, 0) / rows.length,
+      };
+    }
   }
-  if (profile.latitude === null || profile.longitude === null) {
-    throw ApiError.badRequest(
-      "Delivery coordinates are required. Add them in Settings before checkout.",
-    );
-  }
-  return {
-    address: profile.deliveryAddress,
-    latitude: profile.latitude,
-    longitude: profile.longitude,
-  };
+  return { latitude: restaurant.lat, longitude: restaurant.lng };
+}
+
+/**
+ * Resolves the delivery address/coords for a preview or confirmation.
+ * Precedence per field: explicit preview override, then the saved
+ * profile, then a derived city delivery point. Checkout therefore
+ * works for brand-new accounts (and MCP evaluation users) without a
+ * trip through Settings; Settings remains the way to store an exact
+ * address.
+ */
+async function resolveDeliveryDetails(
+  client: DbClient,
+  profile: ProfileDeliveryFields,
+  restaurant: { city: string; lat: number; lng: number },
+  override?: DeliveryDetailsInput,
+): Promise<DeliveryDetails> {
+  const fallbackCity = profile.city?.trim()
+    ? profile.city.trim()
+    : restaurant.city;
+  const address =
+    override?.deliveryAddress?.trim() ||
+    profile.deliveryAddress?.trim() ||
+    `${fallbackCity} (update exact address in Settings)`;
+  const overrideCoords =
+    override?.latitude != null && override?.longitude != null
+      ? { latitude: override.latitude, longitude: override.longitude }
+      : null;
+  const profileCoords =
+    profile.latitude != null && profile.longitude != null
+      ? { latitude: profile.latitude, longitude: profile.longitude }
+      : null;
+  const coords =
+    overrideCoords ??
+    profileCoords ??
+    (await deriveFallbackCoords(client, fallbackCity, restaurant));
+  return { address, ...coords };
 }
 
 export async function createPreview(
   userId: string,
+  deliveryOverride?: DeliveryDetailsInput,
 ): Promise<OrderPreviewResponse> {
   const cart = await cartRepository.findActiveCartByUser(userId);
   if (!cart || cart.items.length === 0) {
@@ -159,7 +222,6 @@ export async function createPreview(
   if (!profile) {
     throw ApiError.notFound("User profile not found");
   }
-  const delivery = requireDeliveryDetails(profile);
 
   const lines = await resolveCartLines(prisma, cart.items);
   for (const line of lines) {
@@ -175,6 +237,36 @@ export async function createPreview(
     throw ApiError.notFound("Restaurant not found");
   }
   assertRestaurantOpen(restaurant);
+
+  // Persist any explicit delivery details the caller supplied (for
+  // example an address given in chat) so the confirmation step and
+  // later previews use the same saved values.
+  const overrideAddress = deliveryOverride?.deliveryAddress?.trim();
+  if (
+    overrideAddress ||
+    deliveryOverride?.latitude != null ||
+    deliveryOverride?.longitude != null
+  ) {
+    await prisma.userProfile.update({
+      where: { userId },
+      data: {
+        ...(overrideAddress ? { deliveryAddress: overrideAddress } : {}),
+        ...(deliveryOverride?.latitude != null
+          ? { latitude: deliveryOverride.latitude }
+          : {}),
+        ...(deliveryOverride?.longitude != null
+          ? { longitude: deliveryOverride.longitude }
+          : {}),
+      },
+    });
+  }
+
+  const delivery = await resolveDeliveryDetails(
+    prisma,
+    profile,
+    restaurant,
+    deliveryOverride,
+  );
 
   let subtotal = new Prisma.Decimal(0);
   const items: PreviewItem[] = lines.map((line) => {
@@ -278,7 +370,6 @@ export async function confirmOrder(
     if (!profile) {
       throw ApiError.notFound("User profile not found");
     }
-    const delivery = requireDeliveryDetails(profile);
 
     const resolved = await resolveCartLines(tx, cart.items);
     for (const line of resolved) {
@@ -299,6 +390,8 @@ export async function confirmOrder(
       throw ApiError.notFound("Restaurant not found");
     }
     assertRestaurantOpen(restaurant);
+
+    const delivery = await resolveDeliveryDetails(tx, profile, restaurant);
 
     let subtotal = new Prisma.Decimal(0);
     for (const line of resolved) {

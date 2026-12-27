@@ -60,7 +60,7 @@ API are accepted, verified by the exact helpers the REST middleware uses
 | Token            | How to obtain                                                                                                  | Notes                                                                                                                                                                                                                                                                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web access JWT   | `POST /api/auth/login` (token is set as the `access_token` HttpOnly cookie; use its value as the Bearer token) | Longer-lived (`JWT_EXPIRES_IN`, default 7d). Signature, expiry, session revocation/expiry and token-hash match are all checked server-side.                                                                                                                                                                                                   |
-| Evaluation token | `POST /api/eval/token` with `{diet, allergens, city, budget}`                                                  | Opaque random token (default 7 days). This is the path the auth middleware already documents for MCP clients. Its profile has no saved delivery address, so `preview_order` fails until an address+coordinates exist on the profile — use a JWT user with a saved address (web Settings or `PATCH /api/users/me`) for the full checkout flow. |
+| Evaluation token | `POST /api/eval/token` with `{diet, allergens, city, budget}`                                                  | Opaque random token (default 7 days). This is the path the auth middleware already documents for MCP clients. Its profile starts with no saved delivery address; `preview_order` then derives a city delivery point, or saves an address passed as tool arguments — use a JWT user with a saved address (web Settings or `PATCH /api/users/me`) for the full checkout flow. |
 
 JWT-shaped tokens (containing `.`) are verified as JWTs only; opaque tokens
 are verified by session hash. Expired, revoked, malformed and unknown tokens
@@ -145,9 +145,12 @@ unitPrice, itemTotal}], subtotal, totalItemCount }`.
 
 ### `preview_order`
 
-Generate a checkout preview via `checkoutService.createPreview`. No inputs —
-the existing checkout contract reads the delivery address and coordinates
-from the user's saved profile, so there is no address argument.
+Generate a checkout preview via `checkoutService.createPreview`. Optional
+inputs `deliveryAddress`/`latitude`/`longitude`: when the user provided an
+address, pass it here (it is saved to their profile). Omitted values fall
+back to the saved profile address, then to a derived city delivery point,
+so preview also works for accounts with no saved address (fresh signups,
+evaluation tokens).
 
 The service revalidates the cart, diet/allergens, restaurant openness and
 current prices; computes the delivery fee (free at/above ₹499 subtotal,
@@ -224,13 +227,13 @@ pnpm --filter api dev        # http://localhost:5000 (PORT from .env, default 50
 Get a bearer token (pick one — see Authentication above):
 
 ```bash
-# Evaluation token (7 days; no delivery address on its profile)
+# Evaluation token (7 days; checkout derives a city delivery point if needed)
 curl -s -X POST http://localhost:5000/api/eval/token \
   -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":[],"city":"Bengaluru","budget":500}'
 # -> {"token":"..."}
 
-# Or a web JWT: create an account, set a delivery address in Settings, log in,
+# Or a web JWT: create an account (optionally set a delivery address in Settings), log in,
 # and copy the access_token cookie value from the login response.
 curl -s -X POST http://localhost:5000/api/auth/login \
   -H 'Content-Type: application/json' \
@@ -261,7 +264,7 @@ Example calls and expected results:
 4. `view_cart` `{}` → the same cart from the token's user (a second token
    sees an empty cart).
 5. `preview_order` `{}` → totals plus a `confirmationId` (10 min expiry).
-   Requires a saved delivery address+coordinates on the profile.
+   Uses the saved profile address, arguments you pass, or a derived city delivery point.
 6. `place_order` `{"confirmationId":"<id from step 5>"}` → `status: "PLACED"`.
    Repeating the same call returns a tool error ("already used").
 7. `track_order` `{"orderId":"<id from step 6>"}` → `PLACED` with history.
@@ -301,9 +304,10 @@ delegation, `userId`-spoofing resistance, and error sanitization.
   but is, as in the REST API, a client-sent boolean. Its integrity depends on
   the MCP client asking the human; a compromised or careless client holding
   the user's token could set it. Treat bearer tokens as full credentials.
-- Evaluation-token profiles have no delivery address (and `PATCH
-/api/users/me` requires a JWT), so eval tokens cannot complete
-  `preview_order` until an address exists on the profile.
+- Evaluation-token profiles start with no delivery address. `preview_order`
+  derives a city delivery point for them; pass `deliveryAddress` (and
+  coordinates) as tool arguments, or use a JWT account with a Settings
+  address, when an exact address is required.
 - The app-level JSON body limit (16kb) applies to MCP requests too; tool
   payloads are far smaller than that in normal use.
 - `maxPrice`/`vegFriendly` restaurant filters and non-default menu sorts are

@@ -200,7 +200,7 @@ There are two token types. Pick based on what you want to test:
 
 | Token                                                   | How to get it                         | Lifetime                             | Works on MCP | Works on REST (`/api/...`) | Delivery address                                                  |
 | ------------------------------------------------------- | ------------------------------------- | ------------------------------------ | ------------ | -------------------------- | ----------------------------------------------------------------- |
-| **Evaluation token** (recommended for MCP-only testing) | `POST /api/eval/token` below          | 7 days by default                    | Yes          | No                         | None — `preview_order` fails, see note below                      |
+| **Evaluation token** (recommended for MCP-only testing) | `POST /api/eval/token` below          | 7 days by default                    | Yes          | No                         | Not required — checkout derives a city delivery point (see note)  |
 | **Web JWT** (real account)                              | Sign up, then log in (Option B below) | 7 days by default (`JWT_EXPIRES_IN`) | Yes          | Yes (cookie or Bearer)     | Yes, once saved in Settings — use this for the full checkout flow |
 
 **Option A — Evaluation token (no account needed).** Each successful request creates a fresh, isolated evaluation user (empty cart, no orders) and returns the raw token **once**; only its SHA-256 hash is stored, so a lost token cannot be recovered — just request a new one. All four fields are required and the schema is strict (missing or unknown fields return `400`):
@@ -275,7 +275,7 @@ A typical full ordering sequence with the tools is: `search_restaurants` → `ge
 
 If you prefer curl: MCP responses are Server-Sent Events (`event: message` / `data: {...}`), and every request after `initialize` must repeat the `mcp-session-id` response header from the initialize response (plus `Authorization` and `Accept: application/json, text/event-stream`) and send `notifications/initialized` once before calling tools.
 
-**Evaluation profile note:** Evaluation-profile users have no saved delivery address or coordinates, and `PATCH /api/users/me` requires a web JWT, so an evaluation token alone cannot complete `preview_order`. Use a real account (Option B) with an address saved in Settings for the full checkout flow; evaluation tokens are ideal for the read/discovery/cart tools.
+**Delivery address note:** Checkout works without a saved address on both the REST API and MCP. Delivery details resolve in this order: explicit values passed to preview (`POST /api/checkout/preview` body, or `preview_order` arguments `deliveryAddress`/`latitude`/`longitude` — supplied values are saved to the profile), then the address saved in Settings, then a derived city delivery point (average coordinates of the city's restaurants, labelled e.g. "Bengaluru (update exact address in Settings)"). So fresh signups and evaluation-token users can check out immediately; use Settings (or pass the address at preview) for an exact address.
 
 ### Authentication (web & REST)
 
@@ -353,7 +353,7 @@ The MCP endpoint requires a bearer token (see [Connect an MCP client](#connect-a
 | `PORT`                    | No       | API port. Defaults to `5000`.                                                                                                                                                                                          |
 | `NODE_ENV`                | No       | Runtime environment, such as `development` or `production`.                                                                                                                                                            |
 | `WEB_URL`                 | No       | Allowed credentialed CORS origin — set this to the deployed frontend origin (production: `https://twiggy-genie-gold-psi.vercel.app`; any trailing slash/path is normalized away). Defaults to `http://localhost:3000`. |
-| `JWT_EXPIRES_IN`          | No       | Access-token lifetime. Defaults to `7d`.                                                                                                                                                                              |
+| `JWT_EXPIRES_IN`          | No       | Access-token lifetime. Defaults to `7d`.                                                                                                                                                                               |
 | `EVAL_TOKEN_EXPIRES_DAYS` | No       | Evaluation-token lifetime in days. Defaults to `7`.                                                                                                                                                                    |
 | `GEMINI_API_KEY`          | No       | Enables LLM request understanding and response phrasing.                                                                                                                                                               |
 | `GEMINI_MODEL`            | No       | Gemini model ID. Defaults to `gemini-3.5-flash-lite`.                                                                                                                                                                  |

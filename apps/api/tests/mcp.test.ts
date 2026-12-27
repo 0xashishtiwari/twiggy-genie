@@ -664,6 +664,28 @@ describe("preview_order and place_order tools", () => {
     expect(cart["items"]).toEqual([]);
   });
 
+  it("previews and places with a derived delivery point when the profile has no address", async () => {
+    const { token, userId } = await createUser("noaddr-mcp@example.com");
+    setProfile(userId, {
+      deliveryAddress: null,
+      latitude: null,
+      longitude: null,
+    });
+    const sessionId = await initializeSession(token);
+    await addDish(token, sessionId, "D0001");
+
+    const preview = await previewOk(token, sessionId);
+    expect(String(preview["deliveryAddress"])).toContain("Bengaluru");
+
+    const placed = expectToolOk(
+      await callTool(token, sessionId, "place_order", {
+        confirmationId: preview["confirmationId"],
+      }),
+    );
+    expect(placed["status"]).toBe("PLACED");
+    expect(String(placed["deliveryAddress"])).toContain("Bengaluru");
+  });
+
   it("rejects previewing an empty cart", async () => {
     const { token } = await createUser("empty-preview@example.com");
     const sessionId = await initializeSession(token);
