@@ -16,7 +16,7 @@ path ever trusts a user ID supplied by the client.
   Verifies the password (unknown emails are compared against a dummy hash
   so timing does not reveal registered accounts, and both cases return the
   same generic 401 message). On success the server creates an `AuthSession`
-  row and signs a JWT (`{ sub, sid, type: "access" }`, default expiry 15m
+  row and signs a JWT (`{ sub, sid, type: "access" }`, default expiry 7d
   via `JWT_EXPIRES_IN`). Only the SHA-256 hash of the JWT is stored.
 - **Transport.** The token is returned as an HttpOnly cookie
   (`access_token`). `Authorization: Bearer <jwt>` is also accepted for API

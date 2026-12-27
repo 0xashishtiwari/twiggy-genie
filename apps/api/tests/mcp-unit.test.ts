@@ -149,6 +149,7 @@ function makeMockDeps() {
         total: 1,
         totalPages: 1,
       })),
+      findRestaurantIdsWithMatchingDish: vi.fn(async () => [restaurant.id]),
       getDishById: vi.fn(async () => dish),
       toDishResponse: vi.fn(),
     },

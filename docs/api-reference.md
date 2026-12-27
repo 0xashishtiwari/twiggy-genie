@@ -42,7 +42,7 @@ Rate limited. Body:
 ```
 
 - `200` with `{ user, profile }` and sets the HttpOnly `access_token`
-  cookie (JWT, default 15m expiry, backed by a revocable session).
+  cookie (JWT, default 7d expiry, backed by a revocable session).
 - `401` with a generic "Invalid email or password" for unknown emails and
   wrong passwords alike.
 

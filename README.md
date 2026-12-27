@@ -201,7 +201,7 @@ There are two token types. Pick based on what you want to test:
 | Token                                                   | How to get it                         | Lifetime                             | Works on MCP | Works on REST (`/api/...`) | Delivery address                                                  |
 | ------------------------------------------------------- | ------------------------------------- | ------------------------------------ | ------------ | -------------------------- | ----------------------------------------------------------------- |
 | **Evaluation token** (recommended for MCP-only testing) | `POST /api/eval/token` below          | 7 days by default                    | Yes          | No                         | None — `preview_order` fails, see note below                      |
-| **Web JWT** (real account)                              | Sign up, then log in (Option B below) | 15 min by default (`JWT_EXPIRES_IN`) | Yes          | Yes (cookie or Bearer)     | Yes, once saved in Settings — use this for the full checkout flow |
+| **Web JWT** (real account)                              | Sign up, then log in (Option B below) | 7 days by default (`JWT_EXPIRES_IN`) | Yes          | Yes (cookie or Bearer)     | Yes, once saved in Settings — use this for the full checkout flow |
 
 **Option A — Evaluation token (no account needed).** Each successful request creates a fresh, isolated evaluation user (empty cart, no orders) and returns the raw token **once**; only its SHA-256 hash is stored, so a lost token cannot be recovered — just request a new one. All four fields are required and the schema is strict (missing or unknown fields return `400`):
 
@@ -241,7 +241,7 @@ curl -s -i -X POST https://twiggy-genie-det0.onrender.com/api/auth/login \
 # -> Set-Cookie: access_token=<JWT>; HttpOnly; ...
 ```
 
-In the browser you can instead log in on the [live frontend](https://twiggy-genie-gold-psi.vercel.app) and copy the `access_token` cookie value from DevTools → Application → Cookies. Use that value as `Bearer <JWT>` for MCP. It expires after `JWT_EXPIRES_IN` (default 15m) and is revoked on logout, so log in again when it stops working. To complete checkout (`preview_order` → `place_order`) via MCP, also save a delivery address and coordinates on this account first — via the frontend Settings page, or `PATCH /api/users/me` with the JWT (cookie or Bearer).
+In the browser you can instead log in on the [live frontend](https://twiggy-genie-gold-psi.vercel.app) and copy the `access_token` cookie value from DevTools → Application → Cookies. Use that value as `Bearer <JWT>` for MCP. It expires after `JWT_EXPIRES_IN` (default 7d) and is revoked on logout, so log in again when it stops working. To complete checkout (`preview_order` → `place_order`) via MCP, also save a delivery address and coordinates on this account first — via the frontend Settings page, or `PATCH /api/users/me` with the JWT (cookie or Bearer).
 
 #### Step 2 — Configure your MCP client
 
@@ -353,7 +353,7 @@ The MCP endpoint requires a bearer token (see [Connect an MCP client](#connect-a
 | `PORT`                    | No       | API port. Defaults to `5000`.                                                                                                                                                                                          |
 | `NODE_ENV`                | No       | Runtime environment, such as `development` or `production`.                                                                                                                                                            |
 | `WEB_URL`                 | No       | Allowed credentialed CORS origin — set this to the deployed frontend origin (production: `https://twiggy-genie-gold-psi.vercel.app`; any trailing slash/path is normalized away). Defaults to `http://localhost:3000`. |
-| `JWT_EXPIRES_IN`          | No       | Access-token lifetime. Defaults to `15m`.                                                                                                                                                                              |
+| `JWT_EXPIRES_IN`          | No       | Access-token lifetime. Defaults to `7d`.                                                                                                                                                                              |
 | `EVAL_TOKEN_EXPIRES_DAYS` | No       | Evaluation-token lifetime in days. Defaults to `7`.                                                                                                                                                                    |
 | `GEMINI_API_KEY`          | No       | Enables LLM request understanding and response phrasing.                                                                                                                                                               |
 | `GEMINI_MODEL`            | No       | Gemini model ID. Defaults to `gemini-3.5-flash-lite`.                                                                                                                                                                  |

@@ -88,9 +88,13 @@ function toText(items: RestaurantResponse[], total: number): string {
 /**
  * Delegates to restaurantService.listRestaurants. The maxPrice and
  * vegFriendly filters have no restaurant-level equivalent in the
- * existing service, so when either is set the tool pages through the
- * base-filtered results and keeps restaurants whose menu contains a
- * matching dish (via menuService.searchDishes), then re-paginates.
+ * existing service, so when either is set the tool resolves the
+ * restaurant ids having a matching dish in ONE query
+ * (menuService.findRestaurantIdsWithMatchingDish — a single dish
+ * must satisfy all menu filters), intersects them with the
+ * base-filtered results, then re-paginates. (This used to probe
+ * each candidate restaurant's menu sequentially, which could take
+ * ~120 sequential queries and blow client timeouts in production.)
  */
 export function registerSearchRestaurantsTool(
   server: McpServer,
@@ -152,19 +156,15 @@ export function registerSearchRestaurantsTool(
           candidates.push(...nextPage.items);
         }
 
-        const filtered: RestaurantResponse[] = [];
-        for (const restaurant of candidates) {
-          const dishes = await deps.menu.searchDishes({
-            page: 1,
-            limit: 1,
-            restaurantId: restaurant.id,
+        const matchingIds = new Set(
+          await deps.menu.findRestaurantIdsWithMatchingDish({
             vegType: input.vegFriendly === true ? "veg" : undefined,
             maxPrice: input.maxPrice,
-          });
-          if (dishes.total > 0) {
-            filtered.push(restaurant);
-          }
-        }
+          }),
+        );
+        const filtered = candidates.filter((restaurant) =>
+          matchingIds.has(restaurant.id),
+        );
 
         const start = (input.page - 1) * input.limit;
         const items = filtered.slice(start, start + input.limit);

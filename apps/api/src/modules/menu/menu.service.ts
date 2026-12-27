@@ -113,6 +113,23 @@ export async function getDishById(dishId: string): Promise<DishResponse> {
   return toDishResponse(dish);
 }
 
+/**
+ * Restaurant ids with at least one dish matching the given filters
+ * (one dish must satisfy all of them), in a single query. Used by
+ * the MCP search tool for its menu-based filters.
+ */
+export async function findRestaurantIdsWithMatchingDish(filters: {
+  vegType?: VegTypeInput;
+  maxPrice?: number;
+}): Promise<string[]> {
+  return menuRepository.findRestaurantIdsWithMatchingDish({
+    vegType: filters.vegType
+      ? VEG_TYPE_TO_DB[filters.vegType]
+      : undefined,
+    maxPrice: filters.maxPrice,
+  });
+}
+
 export async function searchDishes(
   query: DishListQuery,
 ): Promise<DishListResponse> {

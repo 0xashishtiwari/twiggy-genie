@@ -25,7 +25,11 @@ const envSchema = z.object({
     .url()
     .transform((value) => new URL(value).origin)
     .default("http://localhost:3000"),
-  JWT_EXPIRES_IN: z.string().min(1).default("15m"),
+  // Web sessions are server-side rows (revocable on logout). The
+  // lifetime must comfortably outlast browsing + a chat turn: the
+  // previous 15m default had tokens expiring mid-turn in production
+  // (agent MCP calls failing with 401) with no refresh flow.
+  JWT_EXPIRES_IN: z.string().min(1).default("7d"),
   EVAL_TOKEN_EXPIRES_DAYS: z.coerce.number().int().positive().default(7),
   // Genie agent: Gemini is optional (the agent falls back to a
   // deterministic heuristic extractor without a key).

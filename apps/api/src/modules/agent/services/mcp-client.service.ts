@@ -62,6 +62,16 @@ export function createMcpAdapterToolFactory(mcpUrl: string): McpToolFactory {
   };
 }
 
+/**
+ * Ceiling for one MCP tool invocation from the agent. Without it the
+ * SDK's 60s request timeout is the only bound: one slow tool call
+ * stalls the whole chat turn for a minute (observed in production
+ * logs as an 85s turn ending in clarification), burning the user's
+ * session while it waits. 15s is generous for these DB-backed tools
+ * once the server-side searches are single-query.
+ */
+export const MCP_TOOL_TIMEOUT_MS = 15_000;
+
 export interface ToolInvocationResult<T> {
   structured: T;
   text: string;
@@ -86,9 +96,27 @@ export async function invokeMcpTool<T>(
   // A toolCall id is required for the adapter to return a ToolMessage
   // carrying the structuredContent artifact; without it invoke()
   // returns only the text content.
-  const raw: unknown = await tool.invoke(args, {
-    toolCall: { id: randomUUID(), name, args },
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new Error(
+            `MCP tool ${name} timed out after ${MCP_TOOL_TIMEOUT_MS}ms`,
+          ),
+        ),
+      MCP_TOOL_TIMEOUT_MS,
+    );
   });
+  let raw: unknown;
+  try {
+    raw = await Promise.race([
+      tool.invoke(args, { toolCall: { id: randomUUID(), name, args } }),
+      timeout,
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 
   if (Array.isArray(raw)) {
     const [content, artifacts] = raw as [unknown, unknown];

@@ -64,6 +64,24 @@ export async function listDishes(
   return { items, total };
 }
 
+/**
+ * Distinct restaurant ids having at least one dish matching the
+ * filters, in a single query. Replaces the per-restaurant probing
+ * the MCP search tool used to do, which turned a filtered search
+ * into ~120 sequential round-trips and could exceed client timeouts.
+ */
+export async function findRestaurantIdsWithMatchingDish(
+  filters: DishFilters,
+): Promise<string[]> {
+  const where = buildDishWhere(filters);
+  const rows = await prisma.dish.findMany({
+    where,
+    select: { restaurantId: true },
+    distinct: ["restaurantId"],
+  });
+  return [...new Set(rows.map((row) => row.restaurantId))];
+}
+
 export async function findDishById(id: string): Promise<Dish | null> {
   return prisma.dish.findUnique({ where: { id } });
 }
