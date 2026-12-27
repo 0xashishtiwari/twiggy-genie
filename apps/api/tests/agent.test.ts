@@ -1216,6 +1216,201 @@ describe("approval security", () => {
     expect(getFake().__orders).toHaveLength(0);
   });
 
+  it('keeps the pending interrupt (no order) for standalone confirmations "yes" / "haan" / "place order" while awaiting', async () => {
+    const user = await createUser("agent-awaiting-confirm@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+    const { threadId, previewTurn } = await previewOrder(service, llm, user);
+    expect(previewTurn.awaitingApproval).toBe(true);
+
+    for (const message of ["Yes!", "haan", "place order"]) {
+      const turn = await chat(service, user, message, threadId);
+      expect(turn.awaitingApproval).toBe(true);
+      expect(turn.text).toContain("approval card");
+      expect(turn.events.some((e) => e.type === "approval_required")).toBe(
+        true,
+      );
+      expect(getFake().__orders).toHaveLength(0);
+    }
+
+    // Interrupt stayed intact: the approve endpoint can still place it.
+    const approved = await service.approve({
+      userId: user.userId,
+      token: user.token,
+      threadId,
+      approved: true,
+    });
+    expect(approved.orderId).toBeDefined();
+    expect(getFake().__orders).toHaveLength(1);
+  });
+
+  it('dismisses the preview for standalone rejections "no" / "cancel" / "not now" while awaiting, cart intact', async () => {
+    const user = await createUser("agent-awaiting-reject@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+    const { threadId, previewTurn } = await previewOrder(service, llm, user);
+    expect(previewTurn.awaitingApproval).toBe(true);
+
+    for (const message of ["no", "Cancel!", "not now"]) {
+      const dismissed = await chat(service, user, message, threadId);
+      expect(dismissed.awaitingApproval).toBe(false);
+      expect(
+        dismissed.events.some((e) => e.type === "approval_required"),
+      ).toBe(false);
+      expect(dismissed.text).toContain("haven't placed");
+      expect(dismissed.text).toContain("cart is unchanged");
+      expect(getFake().__orders).toHaveLength(0);
+      expect(await cartItems(user.token)).toEqual([
+        expect.objectContaining({ dishId: "D1002", quantity: 1 }),
+      ]);
+
+      // A fresh checkout preview works on the same thread afterwards.
+      llm.queue = [{ action: "ORDER_PREVIEW" }];
+      const repreview = await chat(service, user, "checkout", threadId);
+      expect(repreview.awaitingApproval).toBe(true);
+    }
+  });
+
+  it('silently dismisses the preview for new requests ("Find me good dishes under ₹300", "Change restaurant to Dosa Express 2") and runs them through the graph', async () => {
+    const user = await createUser("agent-awaiting-other@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+    const { threadId, previewTurn } = await previewOrder(service, llm, user);
+    expect(previewTurn.awaitingApproval).toBe(true);
+
+    llm.queue = [
+      { action: "FOOD_DISCOVERY", dishSearch: "paneer", maxPricePerItem: 300 },
+    ];
+    const found = await chat(
+      service,
+      user,
+      "Find me good dishes under ₹300",
+      threadId,
+    );
+    expect(found.awaitingApproval).toBe(false);
+    expect(found.events.some((e) => e.type === "approval_required")).toBe(
+      false,
+    );
+    expect(found.text).not.toContain("Here's your order preview");
+    expect(found.text).toContain("I found");
+    const dishes = recommendationsOf(found.events)?.dishes ?? [];
+    expect(dishes.length).toBeGreaterThan(0);
+    expect(dishes.every((d) => d.price <= 300)).toBe(true);
+    expect(getFake().__orders).toHaveLength(0);
+
+    // Fresh preview on the same thread (stale pending fields cleared),
+    // then a restaurant change also runs instead of re-emitting the card.
+    llm.queue = [{ action: "ORDER_PREVIEW" }];
+    const again = await chat(service, user, "checkout", threadId);
+    expect(again.awaitingApproval).toBe(true);
+
+    llm.queue = [{ action: "RESTAURANT_DISCOVERY" }];
+    const changed = await chat(
+      service,
+      user,
+      "Change restaurant to Dosa Express 2",
+      threadId,
+    );
+    expect(changed.awaitingApproval).toBe(false);
+    expect(changed.events.some((e) => e.type === "approval_required")).toBe(
+      false,
+    );
+    expect(changed.text).not.toContain("Here's your order preview");
+    expect(changed.text).toContain("Here are open restaurants");
+    expect(
+      (recommendationsOf(changed.events)?.restaurants ?? []).map(
+        (r) => r.restaurantName,
+      ),
+    ).toContain("Chaat Hub");
+    expect(getFake().__orders).toHaveLength(0);
+  });
+
+  it("rejects approve after a chat message dismissed the preview (409, no order)", async () => {
+    const user = await createUser("agent-awaiting-approve-gone@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+    const { threadId, previewTurn } = await previewOrder(service, llm, user);
+    expect(previewTurn.awaitingApproval).toBe(true);
+
+    llm.queue = [
+      { action: "FOOD_DISCOVERY", dishSearch: "paneer", maxPricePerItem: 300 },
+    ];
+    const found = await chat(
+      service,
+      user,
+      "Find me good dishes under ₹300",
+      threadId,
+    );
+    expect(found.awaitingApproval).toBe(false);
+
+    await expect(
+      service.approve({
+        userId: user.userId,
+        token: user.token,
+        threadId,
+        approved: true,
+      }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    expect(getFake().__orders).toHaveLength(0);
+  });
+
+  it("classifies chat text at the high-value re-interrupt without bypassing the ₹2,000 gate", async () => {
+    const user = await createUser("agent-awaiting-highvalue@example.com");
+    const llm = new StubLlm();
+    const service = await makeService(llm);
+
+    llm.queue = [
+      { action: "CART_MODIFICATION", dishSearch: "paneer", quantity: 10 },
+    ];
+    const first = await chat(service, user, "ten paneer meals for office");
+    llm.queue = [{ action: "ORDER_PREVIEW" }];
+    const previewTurn = await chat(service, user, "checkout", first.threadId);
+    expect(previewTurn.awaitingApproval).toBe(true);
+    expect(previewTurn.text).toContain("above ₹2,000");
+
+    // Standalone confirmation at the first interrupt: reminder only.
+    const yes = await chat(service, user, "yes", first.threadId);
+    expect(yes.awaitingApproval).toBe(true);
+    expect(yes.events.some((e) => e.type === "approval_required")).toBe(true);
+    expect(getFake().__orders).toHaveLength(0);
+
+    // Approve without the high-value flag parks at the second interrupt.
+    const stillWaiting = await service.approve({
+      userId: user.userId,
+      token: user.token,
+      threadId: first.threadId,
+      approved: true,
+    });
+    expect(stillWaiting.awaitingApproval).toBe(true);
+
+    // Chat confirmation there still cannot satisfy the ₹2,000 gate.
+    const haan = await chat(service, user, "haan", first.threadId);
+    expect(haan.awaitingApproval).toBe(true);
+    expect(haan.events.some((e) => e.type === "approval_required")).toBe(
+      true,
+    );
+    expect(getFake().__orders).toHaveLength(0);
+
+    // Standalone rejection clears the high-value pending preview.
+    const cancelled = await chat(service, user, "cancel", first.threadId);
+    expect(cancelled.awaitingApproval).toBe(false);
+    expect(
+      cancelled.events.some((e) => e.type === "approval_required"),
+    ).toBe(false);
+    expect(cancelled.text).toContain("haven't placed");
+    expect(getFake().__orders).toHaveLength(0);
+    await expect(
+      service.approve({
+        userId: user.userId,
+        token: user.token,
+        threadId: first.threadId,
+        approved: true,
+        highValueConfirmed: true,
+      }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    expect(getFake().__orders).toHaveLength(0);
+  });
+
   it("tracks the latest order without an explicit order id", async () => {
     const user = await createUser("agent-track-latest@example.com");
     const llm = new StubLlm();

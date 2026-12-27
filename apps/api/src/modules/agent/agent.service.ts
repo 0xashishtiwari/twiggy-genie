@@ -54,6 +54,69 @@ export interface ApproveOutcome {
   orderStatus: string | null;
 }
 
+/**
+ * Standalone chat texts recognised while an approval interrupt is
+ * pending. Matching is exact after normalisation (trim, case,
+ * punctuation), so "yes, also add a dosa" is a new request, not a
+ * confirmation. Confirmation text never approves anything — only
+ * POST /api/agent/approve resumes with `approved: true`; it merely
+ * re-reminds the user to use the approval card.
+ */
+const CONFIRMATION_MESSAGES = new Set([
+  "yes",
+  "yeah",
+  "yep",
+  "ok",
+  "okay",
+  "haan",
+  "han",
+  "confirm",
+  "approve",
+  "go ahead",
+  "proceed",
+  "place order",
+  "place the order",
+  "order it",
+  "checkout",
+]);
+
+const REJECTION_MESSAGES = new Set([
+  "no",
+  "nope",
+  "nahi",
+  "not now",
+  "cancel",
+  "cancel order",
+  "don't place",
+  "dont place",
+  "stop",
+  "dismiss",
+]);
+
+export type PendingApprovalMessageKind =
+  | "confirmation"
+  | "rejection"
+  | "other";
+
+export function normalizeApprovalMessage(message: string): string {
+  return message
+    .replace(/[‘’]/g, "'")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9'\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function classifyPendingApprovalMessage(
+  message: string,
+): PendingApprovalMessageKind {
+  const normalized = normalizeApprovalMessage(message);
+  if (CONFIRMATION_MESSAGES.has(normalized)) return "confirmation";
+  if (REJECTION_MESSAGES.has(normalized)) return "rejection";
+  return "other";
+}
+
 function lastAssistantText(
   messages: readonly { getType?: () => string }[],
 ): string | null {
@@ -84,9 +147,10 @@ export function createAgentService(deps: AgentServiceDeps) {
     threadId: string,
     userId: string,
   ): Promise<KnownThreadState> {
-    // Ownership only. A thread awaiting approval is handled inside
-    // chat() (reminder + approval_required event) instead of being
-    // rejected here, so the client gets a streamed, usable reply.
+    // Ownership only. A thread awaiting approval is classified and
+    // handled inside chat() (reminder, dismissal, or silent drain
+    // + new turn) instead of being rejected here, so the client
+    // gets a streamed, usable reply.
     await assertThreadAccess(threadId, userId);
     const snapshot = await graph.getState({
       configurable: { thread_id: threadId },
@@ -127,8 +191,13 @@ export function createAgentService(deps: AgentServiceDeps) {
     );
 
     // While a checkout approval interrupt is pending, the graph
-    // cannot accept new messages. Reply from the pending state
-    // instead of invoking the graph or erroring.
+    // cannot accept new messages until the interrupt is resumed.
+    // Classify the incoming text instead of trapping the user on
+    // the pending card: standalone confirmations keep the interrupt
+    // intact (chat text never approves), standalone rejections
+    // resume it with approved:false and stream the dismissal reply,
+    // and anything else silently drains the interrupt first, then
+    // runs as a normal new request on the same thread.
     const existingValues =
       input.knownState ??
       (
@@ -136,31 +205,100 @@ export function createAgentService(deps: AgentServiceDeps) {
           configurable: { thread_id: input.threadId },
         })) as { values: KnownThreadState }
       ).values;
+    const pendingPreview = existingValues.pendingPreview ?? null;
+
+    // A standalone rejection streams a resume Command instead of a
+    // new message below, so the dismissal reply streams from
+    // approvalNode/responseNode as usual.
+    let resumeAsRejection = false;
+
+    // Resume the pending interrupt with approved:false via invoke
+    // (not stream): approvalNode clears pendingPreview /
+    // pendingConfirmationId / approvalHighValueConfirmed, but no
+    // rejection reply, approval_required or message_complete is
+    // emitted for the drained turn. Returns the session so callers
+    // can close it (expired confirmation) or reuse it (new turn).
+    const drainPendingApproval = async () => {
+      const drainSession = await sessionPromise;
+      try {
+        await graph.invoke(new Command({ resume: { approved: false } }), {
+          configurable: {
+            thread_id: input.threadId,
+            agentLlm: llm,
+            mcpTools: drainSession?.toolsByName ?? null,
+          },
+        });
+      } catch (err) {
+        console.error(
+          "[agent] failed to dismiss pending approval preview",
+          err,
+        );
+      }
+      return drainSession;
+    };
+
     if (
       existingValues.approvalStatus === "awaiting" &&
-      existingValues.pendingPreview != null
+      pendingPreview != null
     ) {
-      void sessionPromise.then((session) =>
-        session?.close().catch(() => undefined),
-      );
-      const text =
-        "Your order preview is waiting for your approval — use the approval card above to approve or reject it. I can't change the order until you decide.";
-      input.emit({
-        type: "approval_required",
-        preview: existingValues.pendingPreview,
-      });
-      input.emit({
-        type: "message_complete",
-        threadId: input.threadId,
-        text,
-        awaitingApproval: true,
-      });
-      return {
-        threadId: input.threadId,
-        text,
-        awaitingApproval: true,
-        pendingPreview: existingValues.pendingPreview,
-      };
+      const kind = classifyPendingApprovalMessage(input.message);
+      if (
+        kind === "confirmation" &&
+        !isPendingPreviewExpired(pendingPreview)
+      ) {
+        void sessionPromise.then((session) =>
+          session?.close().catch(() => undefined),
+        );
+        const text =
+          "Your order preview is waiting for your approval — use the approval card above to approve or reject it. I can't change the order until you decide.";
+        input.emit({
+          type: "approval_required",
+          preview: pendingPreview,
+        });
+        input.emit({
+          type: "message_complete",
+          threadId: input.threadId,
+          text,
+          awaitingApproval: true,
+        });
+        return {
+          threadId: input.threadId,
+          text,
+          awaitingApproval: true,
+          pendingPreview,
+        };
+      }
+      if (kind === "confirmation") {
+        // Expired previews can never be approved (approve() drains
+        // them and fails with 410); clear the interrupt instead of
+        // re-emitting a dead approval card.
+        const drainSession = await drainPendingApproval();
+        await drainSession?.close().catch(() => undefined);
+        const text =
+          "This checkout preview has expired. Ask Genie to preview your order again. Your cart is unchanged — nothing was placed.";
+        input.emit({
+          type: "message_complete",
+          threadId: input.threadId,
+          text,
+          awaitingApproval: false,
+        });
+        return {
+          threadId: input.threadId,
+          text,
+          awaitingApproval: false,
+          pendingPreview: null,
+        };
+      }
+      if (kind === "rejection") {
+        resumeAsRejection = true;
+      } else {
+        // New request (search, restaurant change, cart edit, …):
+        // silently dismiss the paused preview — expired or not —
+        // then fall through to the normal stream below on the
+        // same thread. The rejection reply appended by the drained
+        // turn stays in history but is never streamed.
+        await drainPendingApproval();
+      }
     }
 
     const session = await sessionPromise;
@@ -183,22 +321,32 @@ export function createAgentService(deps: AgentServiceDeps) {
     }
 
     try {
-      const stream = await graph.stream(
-        {
-          messages: [new HumanMessage(input.message)],
-          userId: input.userId,
-          threadId: input.threadId,
-        },
-        {
-          configurable: {
-            thread_id: input.threadId,
-            agentLlm: llm,
-            mcpTools: session.toolsByName,
-          },
-          streamMode: ["updates", "custom"],
-          signal: input.signal,
-        },
-      );
+      const stream = resumeAsRejection
+        ? await graph.stream(new Command({ resume: { approved: false } }), {
+            configurable: {
+              thread_id: input.threadId,
+              agentLlm: llm,
+              mcpTools: session.toolsByName,
+            },
+            streamMode: ["updates", "custom"],
+            signal: input.signal,
+          })
+        : await graph.stream(
+            {
+              messages: [new HumanMessage(input.message)],
+              userId: input.userId,
+              threadId: input.threadId,
+            },
+            {
+              configurable: {
+                thread_id: input.threadId,
+                agentLlm: llm,
+                mcpTools: session.toolsByName,
+              },
+              streamMode: ["updates", "custom"],
+              signal: input.signal,
+            },
+          );
       for await (const chunk of stream) {
         if (Array.isArray(chunk)) {
           // [streamMode, payload] tuple form

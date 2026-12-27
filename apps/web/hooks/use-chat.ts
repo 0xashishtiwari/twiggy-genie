@@ -317,10 +317,24 @@ export function useChat() {
                 // approval_required right after.
                 break;
               case "approval_required":
-                patchMessage(conversationId, assistantId, {
-                  preview: event.preview,
-                  approvalState: "awaiting",
-                });
+                // The newly emitted card is the live one (fresh
+                // preview, or a confirmation reminder re-emitting
+                // the same preview): any earlier awaiting card is
+                // superseded and must not stay clickable.
+                patchConversation(conversationId, (conv) => ({
+                  ...conv,
+                  messages: conv.messages.map((m) =>
+                    m.id === assistantId
+                      ? {
+                          ...m,
+                          preview: event.preview,
+                          approvalState: "awaiting" as const,
+                        }
+                      : m.approvalState === "awaiting"
+                        ? { ...m, approvalState: "rejected" as const }
+                        : m,
+                  ),
+                }));
                 break;
               case "clarification_required":
                 // The question text itself arrives via message_delta /
@@ -412,15 +426,24 @@ export function useChat() {
                     ...conv,
                     preview: event.text.slice(0, 48),
                     messages: conv.messages.map((m) => {
-                      if (m.id !== assistantId) return m;
+                      if (m.id !== assistantId) {
+                        // A completed turn is authoritative: the
+                        // backend either dismissed the pending
+                        // preview (rejection / new request) or
+                        // superseded it with this turn's card, so
+                        // no earlier card may remain awaiting.
+                        return m.approvalState === "awaiting"
+                          ? { ...m, approvalState: "rejected" as const }
+                          : m;
+                      }
                       return {
                         ...m,
                         content: event.text,
                         isStreaming: false,
                         approvalState: event.awaitingApproval
                           ? ("awaiting" as const)
-                          : m.approvalState === "awaiting"
-                            ? m.approvalState
+                          : m.preview
+                            ? ("rejected" as const)
                             : m.approvalState,
                         toolSteps: (m.toolSteps ?? []).map((s) =>
                           s.status === "active"
