@@ -173,10 +173,28 @@ export function useChat() {
     [patchConversation],
   );
 
-  const invalidateCommerce = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: ["cart"] });
-    void queryClient.invalidateQueries({ queryKey: ["orders"] });
-  }, [queryClient]);
+  /**
+   * Refetch only what a turn actually changed, once, after the turn
+   * ends. Previously every successful tool_result (and then
+   * message_complete again) invalidated cart+orders — up to 8
+   * backend calls per chat message, including for read-only
+   * discovery turns that changed nothing.
+   */
+  const invalidateForTools = useCallback(
+    (tools: ReadonlySet<string>) => {
+      if (tools.has("add_to_cart") || tools.has("place_order")) {
+        void queryClient.invalidateQueries({ queryKey: ["cart"] });
+      }
+      if (
+        tools.has("place_order") ||
+        tools.has("cancel_order") ||
+        tools.has("track_order")
+      ) {
+        void queryClient.invalidateQueries({ queryKey: ["orders"] });
+      }
+    },
+    [queryClient],
+  );
 
   const stopStreaming = useCallback(() => {
     abortRef.current?.abort();
@@ -230,6 +248,7 @@ export function useChat() {
       abortRef.current = abort;
       let completed = false;
       let sawErrorEvent = false;
+      const toolsThisTurn = new Set<string>();
 
       const upsertStep = (
         label: string,
@@ -288,7 +307,7 @@ export function useChat() {
                   event.ok ? "done" : "error",
                   { durationMs: event.durationMs, detail: event.detail },
                 );
-                if (event.ok) invalidateCommerce();
+                if (event.ok) toolsThisTurn.add(event.tool);
                 break;
               }
               case "checkout_preview":
@@ -403,7 +422,6 @@ export function useChat() {
                     }),
                   };
                 });
-                invalidateCommerce();
                 break;
               }
               default:
@@ -436,6 +454,10 @@ export function useChat() {
         setIsResponding(false);
       }
 
+      // Single targeted refetch per turn (also covers streams that
+      // ended early after a mutating tool already succeeded).
+      invalidateForTools(toolsThisTurn);
+
       if (!completed && !abort.signal.aborted) {
         patchMessage(conversationId, assistantId, {
           isStreaming: false,
@@ -456,7 +478,7 @@ export function useChat() {
     },
     [
       conversations,
-      invalidateCommerce,
+      invalidateForTools,
       patchConversation,
       patchMessage,
       persistThread,
@@ -537,7 +559,11 @@ export function useChat() {
             ],
           }));
         }
-        invalidateCommerce();
+        // Only a placed order changes cart/orders; a rejection or a
+        // high-value reconfirmation leaves both untouched.
+        if (result.orderId !== null) {
+          invalidateForTools(new Set(["place_order"]));
+        }
         setConversations((current) => {
           const updated = current.find((c) => c.id === conversationId);
           if (updated) persistThread(updated);
@@ -556,7 +582,7 @@ export function useChat() {
     },
     [
       conversations,
-      invalidateCommerce,
+      invalidateForTools,
       patchConversation,
       patchMessage,
       persistThread,

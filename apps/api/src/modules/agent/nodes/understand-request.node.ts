@@ -406,6 +406,109 @@ export function heuristicExtract(
   return intent("GENERAL_CONVERSATION", { generalKind });
 }
 
+const ADD_INTENT_RE = /\b(add|include|put|swap|replace)\b/;
+const ORDER_FLOW_RE =
+  /\b(checkout|track|cancel)\b|place[^.]{0,24}\border\b|confirm[^.]{0,24}\border\b/;
+const SWAP_RE = /\b(swap|replace|instead of|ki jagah|bajaye)\b/;
+const NUMBER_TOKEN_RE =
+  /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|ek|do|teen|chaar|paanch|chhe|saat|aath|nau|das|\d{1,2})\b/;
+/** Capitalized word mid-sentence: likely a restaurant name. */
+const PROPER_NOUN_RE = /(?<=\s)[A-Z][\w']+(?:\s+[A-Z][\w']+)*/;
+
+/**
+ * Whether the heuristic extraction is unambiguous enough to skip the
+ * LLM round-trip (saves ~1-2s on those turns). Conservative by
+ * design: any competing signal (add + checkout in one message,
+ * swap/replace, a quantity the heuristic cannot fully parse, an
+ * uncaptured proper noun, "other" general chat) returns false and
+ * the message still goes to the LLM, inheriting the heuristic only
+ * as fallback. Discovery is trusted only with no quantity token at
+ * all, since "two paneer meals" can mean search or add.
+ */
+export function isConfidentHeuristic(
+  message: string,
+  extraction: IntentExtraction,
+): boolean {
+  if (extraction.unclear === true) return false;
+  const lower = message.toLowerCase();
+  const hasAdd = ADD_INTENT_RE.test(lower);
+  const hasOrderFlow = ORDER_FLOW_RE.test(lower);
+  const hasSwap = SWAP_RE.test(lower);
+  const hasSignals =
+    extraction.dishSearch !== undefined ||
+    extraction.quantity !== undefined ||
+    extraction.ordinal !== undefined ||
+    extraction.maxPricePerItem !== undefined ||
+    extraction.spicePreference !== undefined ||
+    extraction.cuisine !== undefined ||
+    extraction.city !== undefined ||
+    extraction.diet !== undefined ||
+    extraction.jainOnly === true ||
+    (extraction.allergensToAvoid?.length ?? 0) > 0;
+  const cleanOrderIntent =
+    !hasAdd &&
+    !hasSwap &&
+    extraction.dishSearch === undefined &&
+    extraction.ordinal === undefined &&
+    extraction.quantity === undefined;
+
+  switch (extraction.action) {
+    case "ASSISTANT_IDENTITY":
+      return !hasSignals;
+    case "GENERAL_CONVERSATION":
+      return (
+        extraction.generalKind !== undefined &&
+        extraction.generalKind !== "other" &&
+        !hasSignals &&
+        !hasAdd &&
+        !hasOrderFlow
+      );
+    case "FOOD_DISCOVERY":
+    case "RESTAURANT_DISCOVERY":
+      return (
+        !hasAdd &&
+        !hasOrderFlow &&
+        !hasSwap &&
+        !NUMBER_TOKEN_RE.test(lower) &&
+        extraction.quantity === undefined &&
+        extraction.ordinal === undefined
+      );
+    case "CART_MODIFICATION":
+      return (
+        !hasOrderFlow &&
+        !hasSwap &&
+        (hasAdd ||
+          extraction.ordinal !== undefined ||
+          extraction.quantity !== undefined ||
+          extraction.cartOperation !== undefined)
+      );
+    case "ORDER_PREVIEW":
+    case "ORDER_TRACKING":
+    case "ORDER_CANCELLATION":
+      return cleanOrderIntent;
+    case "MENU_LOOKUP":
+      return (
+        cleanOrderIntent &&
+        !hasOrderFlow &&
+        (extraction.restaurantName !== undefined ||
+          (!PROPER_NOUN_RE.test(message) && !/\b(of|from)\b/.test(lower)))
+      );
+    case "CART_VIEW":
+    case "USUAL_ORDER":
+      return !hasAdd && !hasSwap && !hasOrderFlow;
+    case "PREFERENCE_UPDATE":
+      return (
+        !hasAdd &&
+        !hasSwap &&
+        !hasOrderFlow &&
+        extraction.dishSearch === undefined &&
+        extraction.quantity === undefined
+      );
+    default:
+      return false;
+  }
+}
+
 /**
  * Resolves discovery follow-ups ("show cheaper ones", "show more")
  * against the previous discovery in state. Deterministic: inherits
@@ -456,10 +559,12 @@ function refineFollowUp(
 }
 
 /**
- * Understands the latest user message: LLM structured extraction
- * when configured, heuristic fallback otherwise. The result is
- * validated by validate-context against the user's profile before
- * anything executes.
+ * Understands the latest user message. Unambiguous messages use the
+ * deterministic heuristic directly (no LLM round-trip); ambiguous
+ * ones use LLM structured extraction when configured, falling back
+ * to the heuristic on timeout/failure. The result is validated by
+ * validate-context against the user's profile before anything
+ * executes.
  */
 export async function understandRequestNode(
   state: AgentStateType,
@@ -467,41 +572,42 @@ export async function understandRequestNode(
 ): Promise<Partial<AgentStateType>> {
   const { agentLlm } = runtimeFromConfig(config);
   const message = lastHumanMessage(state);
-  const stateFacts = {
-    selectedRestaurantId: state.selectedRestaurantId,
-    selectedDishIds: state.selectedDishIds,
-    lastRecommendedDishIds: state.lastRecommendedDishIds,
-    cartItems: state.cartSnapshot?.items ?? [],
-    lastOrderId: state.lastOrderId,
-    pendingClarification: state.pendingClarification,
-    profile: {
-      diet: state.profileDiet,
-      allergens: state.profileAllergens,
-      city: state.profileCity,
-    },
-    lastRecommendations: state.lastRecommendedDishes.map((dish, i) => ({
-      ordinal: i + 1,
-      dishId: dish.dishId,
-      dishName: dish.dishName,
-      restaurantName: dish.restaurantName,
-      price: dish.price,
-    })),
-    lastDishQuery: state.lastDishQuery,
-    lastMaxPricePerItem: state.lastMaxPricePerItem,
-    usual: state.usualFacts
-      ? {
-          restaurantName: state.usualFacts.restaurantName,
-          items: state.usualFacts.items.map((item) => item.dishName),
-        }
-      : null,
-  };
   const hasReferent =
     state.selectedDishIds.length > 0 ||
     state.lastRecommendedDishIds.length > 0 ||
     (state.cartSnapshot?.items.length ?? 0) > 0;
 
+  const heuristic = heuristicExtract(message, hasReferent);
   let extraction: IntentExtraction | null = null;
-  if (agentLlm) {
+  if (agentLlm && !isConfidentHeuristic(message, heuristic)) {
+    const stateFacts = {
+      selectedRestaurantId: state.selectedRestaurantId,
+      selectedDishIds: state.selectedDishIds,
+      lastRecommendedDishIds: state.lastRecommendedDishIds,
+      cartItems: state.cartSnapshot?.items ?? [],
+      lastOrderId: state.lastOrderId,
+      pendingClarification: state.pendingClarification,
+      profile: {
+        diet: state.profileDiet,
+        allergens: state.profileAllergens,
+        city: state.profileCity,
+      },
+      lastRecommendations: state.lastRecommendedDishes.map((dish, i) => ({
+        ordinal: i + 1,
+        dishId: dish.dishId,
+        dishName: dish.dishName,
+        restaurantName: dish.restaurantName,
+        price: dish.price,
+      })),
+      lastDishQuery: state.lastDishQuery,
+      lastMaxPricePerItem: state.lastMaxPricePerItem,
+      usual: state.usualFacts
+        ? {
+            restaurantName: state.usualFacts.restaurantName,
+            items: state.usualFacts.items.map((item) => item.dishName),
+          }
+        : null,
+    };
     try {
       const raw = await agentLlm.extractIntent({
         history: historyLines(state),
@@ -516,9 +622,7 @@ export async function understandRequestNode(
       extraction = null;
     }
   }
-  if (extraction === null) {
-    extraction = heuristicExtract(message, hasReferent);
-  }
+  extraction ??= heuristic;
 
   // Deterministic follow-up refinement against conversation state:
   // "cheaper ones" / "show more" refine the previous discovery

@@ -70,20 +70,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const authenticated = auth.status === "authenticated";
 
+  // Global query defaults (60s staleTime, no focus refetch, single
+  // retry) apply here on purpose: cart/orders change only through
+  // mutations and agent turns, which invalidate explicitly. The old
+  // staleTime: 0 + focus-refetch overrides caused a backend hit on
+  // every mount, window focus and remount.
   const cartQuery = useQuery({
     queryKey: ["cart"],
     queryFn: fetchCart,
     enabled: authenticated,
-    staleTime: 0,
-    retry: 2,
-    refetchOnWindowFocus: true,
   });
   const ordersQuery = useQuery({
     queryKey: ["orders"],
     queryFn: fetchOrders,
     enabled: authenticated,
-    staleTime: 0,
-    retry: 2,
   });
 
   const cart = cartQuery.data ?? null;
@@ -105,11 +105,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         setCartError(null);
         await fn();
+        // Only a successful mutation can have changed the server
+        // cart; refetching after a failure is a wasted call.
+        await invalidateCart();
       } catch (err) {
         setCartError(getApiErrorMessage(err));
         throw err;
-      } finally {
-        await invalidateCart();
       }
     },
     [invalidateCart],
@@ -153,7 +154,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const cancelMutation = useMutation({
     mutationFn: (input: { orderId: string; reason?: string }) =>
       cancelOrderRequest(input.orderId, input.reason),
-    onSettled: async () => {
+    onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });

@@ -23,6 +23,9 @@ const envSchema = z.object({
   // Genie agent: Gemini is optional (the agent falls back to a
   // deterministic heuristic extractor without a key).
   GEMINI_API_KEY: z.string().min(1).optional(),
+  // Benchmarked Dec 2026: 3.1-flash-lite had a slightly faster median
+  // but 12-49s tail spikes; 2.5 models 404 for new keys. Override
+  // with GEMINI_MODEL to experiment.
   GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   MCP_SERVER_URL: z.string().url().optional(),
 });

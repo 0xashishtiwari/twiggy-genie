@@ -55,9 +55,16 @@ function contentText(content: unknown): string {
   return "";
 }
 
-/** Hard ceiling per Gemini call: a slow/hung call falls back to the
- * deterministic path instead of stalling the whole chat turn. */
-const LLM_TIMEOUT_MS = 4000;
+/** Hard ceilings per Gemini call: a slow/hung call falls back to the
+ * deterministic path instead of stalling the whole chat turn. The
+ * phrasing pass is cosmetic (the template reply is already exact),
+ * so it gets the tighter cap. Benchmarked Dec 2026 against this
+ * key: gemini-3.5-flash-lite extraction ran ~1.2-2s consistently;
+ * gemini-3.1-flash-lite was ~0.3s faster at the median but spiked
+ * to 12-49s, and gemini-3.5-flash took 10-18s — hence the default
+ * stays on 3.5-flash-lite (see GEMINI_MODEL in config/env.ts). */
+const EXTRACTION_TIMEOUT_MS = 3000;
+const RESPONSE_TIMEOUT_MS = 2000;
 
 async function withTimeout<T>(
   promise: Promise<T>,
@@ -82,16 +89,27 @@ async function withTimeout<T>(
  */
 export class GeminiAgentLlm implements AgentLlm {
   readonly modelName: string;
-  private readonly model: ChatGoogleGenerativeAI;
+  // Separate instances so extraction (classification: deterministic,
+  // short capped output) and response phrasing (short natural text)
+  // each get their own temperature/output budget.
+  private readonly extractionModel: ChatGoogleGenerativeAI;
+  private readonly responseModel: ChatGoogleGenerativeAI;
   private lastUsage: { inputTokens: number; outputTokens: number } | null =
     null;
 
   constructor(apiKey: string, modelName: string) {
     this.modelName = modelName;
-    this.model = new ChatGoogleGenerativeAI({
+    this.extractionModel = new ChatGoogleGenerativeAI({
+      model: modelName,
+      apiKey,
+      temperature: 0,
+      maxOutputTokens: 512,
+    });
+    this.responseModel = new ChatGoogleGenerativeAI({
       model: modelName,
       apiKey,
       temperature: 0.2,
+      maxOutputTokens: 400,
     });
   }
 
@@ -101,12 +119,12 @@ export class GeminiAgentLlm implements AgentLlm {
     stateFactsJson: string;
   }): Promise<IntentExtraction | null> {
     try {
-      const structured = this.model.withStructuredOutput(
+      const structured = this.extractionModel.withStructuredOutput(
         intentExtractionSchema,
       );
       const output: unknown = await withTimeout(
         structured.invoke(buildExtractionPrompt(input)),
-        LLM_TIMEOUT_MS,
+        EXTRACTION_TIMEOUT_MS,
       );
       if (output === null) return null;
       const parsed = intentExtractionSchema.safeParse(output);
@@ -119,8 +137,8 @@ export class GeminiAgentLlm implements AgentLlm {
   async generateResponse(input: { factsJson: string }): Promise<string | null> {
     try {
       const result = await withTimeout(
-        this.model.invoke(buildResponsePrompt(input.factsJson)),
-        LLM_TIMEOUT_MS,
+        this.responseModel.invoke(buildResponsePrompt(input.factsJson)),
+        RESPONSE_TIMEOUT_MS,
       );
       if (result === null) return null;
       const usage = (
