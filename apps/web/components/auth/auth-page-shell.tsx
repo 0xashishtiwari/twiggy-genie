@@ -3,11 +3,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { GenieLogo } from "@/components/ui/genie-logo";
 
 export function AuthPageShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-white font-sans text-neutral-950">
+    <div className="flex min-h-dvh flex-col bg-surface font-sans text-foreground">
       <motion.header
         initial={{ opacity: 0, y: -14 }}
         animate={{ opacity: 1, y: 0 }}
@@ -17,11 +18,11 @@ export function AuthPageShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between">
           <Link
             href="/"
-            className="flex items-center gap-2.5 rounded-full bg-white p-1.5 pr-4 shadow-[0_12px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/5"
+            className="flex items-center gap-2.5 rounded-full bg-surface p-1.5 pr-4 shadow-lift ring-1 ring-foreground/5"
             aria-label="Twiggy Genie home"
           >
-            <span className="flex size-9 items-center justify-center rounded-full bg-neutral-950 text-white">
-              <Sparkles className="size-4" aria-hidden />
+            <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <GenieLogo className="size-4" />
             </span>
             <span className="text-[15px] font-semibold tracking-tight">
               Twiggy Genie
@@ -29,7 +30,7 @@ export function AuthPageShell({ children }: { children: ReactNode }) {
           </Link>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[14px] font-medium text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950"
+            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[14px] font-medium text-foreground-secondary transition hover:bg-muted hover:text-foreground"
           >
             <ArrowLeft className="size-4" aria-hidden />
             Back to home

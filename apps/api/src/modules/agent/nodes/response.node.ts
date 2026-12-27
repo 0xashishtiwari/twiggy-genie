@@ -246,6 +246,47 @@ export function templateResponse(state: AgentStateType): string {
  * clarifications, errors) uses the template directly — a phrasing
  * round-trip there adds latency without adding information.
  */
+/**
+ * Every ₹ amount in a tool-loop reply must be a figure a tool
+ * actually returned (dish prices, cart/order totals). A reply
+ * quoting an invented price falls back to the template instead.
+ */
+function finalTextAmountsGrounded(state: AgentStateType, text: string): boolean {
+  const amounts = [...text.matchAll(/₹\s*([\d,]+(?:\.\d+)?)/g)].map((m) =>
+    Number((m[1] ?? "").replace(/,/g, "")),
+  );
+  if (amounts.length === 0) return true;
+  const allowed = new Set<number>();
+  const facts = state.turnFacts;
+  const dishes = facts["dishes"] as { price?: unknown }[] | undefined;
+  if (Array.isArray(dishes)) {
+    for (const dish of dishes) {
+      if (typeof dish?.price === "number") allowed.add(dish.price);
+    }
+  }
+  for (const key of ["cartSubtotal", "total", "dishPrice", "subtotal", "deliveryFee"]) {
+    const value = facts[key];
+    if (typeof value === "number") allowed.add(value);
+  }
+  if (state.pendingPreview !== null) {
+    allowed.add(state.pendingPreview.total);
+    allowed.add(state.pendingPreview.subtotal);
+    allowed.add(state.pendingPreview.deliveryFee);
+    for (const item of state.pendingPreview.items) {
+      allowed.add(item.unitPrice);
+      allowed.add(item.itemTotal);
+    }
+  }
+  if (state.cartSnapshot !== null) {
+    allowed.add(state.cartSnapshot.subtotal);
+    for (const item of state.cartSnapshot.items) {
+      allowed.add(item.unitPrice);
+      allowed.add(item.itemTotal);
+    }
+  }
+  return amounts.every((amount) => allowed.has(amount));
+}
+
 /** Splits text into word-plus-trailing-space chunks whose
  * concatenation is exactly the original (streaming preserves it). */
 function streamChunks(text: string): string[] {
@@ -272,6 +313,17 @@ export async function responseNode(
   // is time-capped in the LLM layer and falls back to the template.
   const { agentLlm } = runtimeFromConfig(config);
   if (
+    state.agentFinalText !== null &&
+    state.agentFinalText.trim().length > 0 &&
+    state.turnOutcome !== "error" &&
+    state.turnOutcome !== "preview_ready" &&
+    finalTextAmountsGrounded(state, state.agentFinalText)
+  ) {
+    // Tool-loop reply: the model wrote from real tool results.
+    // The amount guard above rejects replies quoting prices that
+    // no tool returned; grounded replies stream as-is.
+    text = state.agentFinalText.trim().slice(0, 4000);
+  } else if (
     agentLlm !== null &&
     (state.turnOutcome === "dishes_found" ||
       state.turnOutcome === "restaurants_found")

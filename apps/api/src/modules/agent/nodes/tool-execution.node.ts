@@ -145,7 +145,10 @@ const DB_VEG_TYPE: Record<string, string> = {
   nonveg: "NONVEG",
 };
 
-function dishAllowed(state: AgentStateType, dish: MenuDishItem): boolean {
+export function dishAllowed(
+  state: AgentStateType,
+  dish: MenuDishItem,
+): boolean {
   if (state.profileDiet === null) return false;
   try {
     assertDishAllowedForProfile(
@@ -173,7 +176,7 @@ function spiceAllowed(
   return true;
 }
 
-function toCartSnapshot(cart: CartResponseFacts): CartSnapshotFacts {
+export function toCartSnapshot(cart: CartResponseFacts): CartSnapshotFacts {
   return {
     restaurantId: cart.restaurant?.id ?? null,
     restaurantName: cart.restaurant?.name ?? null,

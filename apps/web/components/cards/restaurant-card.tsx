@@ -27,9 +27,9 @@ export function RestaurantCard({
       onClick={() => onSelect?.(restaurant)}
       aria-pressed={isSelected}
       className={cn(
-        "group relative flex w-full cursor-pointer items-center gap-4 rounded-[24px] border bg-surface p-3.5 text-left shadow-[0_10px_30px_rgba(38,53,43,0.35)] transition-all duration-200 hover:-translate-y-px hover:border-accent/40",
+        "group relative flex w-full cursor-pointer items-center gap-4 rounded-2xl border bg-surface p-3.5 text-left shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lift",
         isSelected
-          ? "border-accent/60 ring-4 ring-accent/[0.12]"
+          ? "border-primary ring-4 ring-primary/15"
           : "border-border",
         !restaurant.isOpen && "opacity-75",
       )}
@@ -49,7 +49,7 @@ export function RestaurantCard({
         ) : (
           <span className="absolute inset-0 flex items-center justify-center">
             <span
-              className="font-serif text-[26px] font-semibold italic text-accent/70"
+              className="font-serif text-[26px] font-semibold italic text-primary/70"
               aria-hidden
             >
               {restaurant.name.charAt(0)}
@@ -60,39 +60,39 @@ export function RestaurantCard({
 
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center gap-2">
-          <h4 className="truncate text-[15.5px] font-semibold tracking-tight text-foreground">
+          <h4 className="truncate font-serif text-[17px] font-semibold tracking-tight text-foreground">
             {restaurant.name}
           </h4>
           <span
             className={cn(
               "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold",
               restaurant.isOpen
-                ? "bg-accent-soft text-accent"
-                : "bg-muted text-muted-foreground",
+                ? "bg-success-soft text-success ring-1 ring-success/30"
+                : "bg-muted text-foreground-muted ring-1 ring-border",
             )}
           >
             <span
               className={cn(
                 "size-1.5 rounded-full",
-                restaurant.isOpen ? "bg-forest" : "bg-muted-foreground/50",
+                restaurant.isOpen ? "bg-success" : "bg-border-strong",
               )}
               aria-hidden
             />
             {restaurant.isOpen ? "Open now" : "Closed"}
           </span>
         </div>
-        <p className="truncate text-[13px] text-muted-foreground">
+        <p className="truncate text-[13px] text-foreground-muted">
           {restaurant.cuisines.join(" · ")}
         </p>
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-0.5 pt-0.5 text-[12px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-0.5 pt-0.5 text-[12px] text-foreground-muted">
           <span className="inline-flex items-center gap-1 font-bold text-foreground">
             <Star
-              className="size-3.5 fill-amber-500 text-amber-500"
+              className="size-3.5 fill-warning text-warning"
               aria-hidden
             />
             {restaurant.rating}
             {restaurant.ratingCount !== undefined ? (
-              <span className="font-normal text-muted-foreground">
+              <span className="font-normal text-foreground-muted">
                 ({restaurant.ratingCount.toLocaleString("en-IN")})
               </span>
             ) : null}
@@ -111,12 +111,12 @@ export function RestaurantCard({
       </div>
 
       {isSelected ? (
-        <span className="flex shrink-0 items-center gap-1.5 self-start rounded-full bg-forest px-2.5 py-1 text-[11px] font-bold text-white shadow-[0_4px_14px_rgba(47,74,58,0.3)] sm:self-center">
+        <span className="flex shrink-0 items-center gap-1.5 self-start rounded-full bg-gradient-to-r from-primary to-primary-hover px-2.5 py-1 text-[11px] font-bold text-primary-foreground shadow-lift sm:self-center">
           <Check className="size-3" aria-hidden />
           <span className="hidden sm:inline">Selected</span>
         </span>
       ) : (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-all duration-200 group-hover:border-forest group-hover:bg-forest group-hover:text-white">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-foreground-muted shadow-xs transition-all duration-200 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
           <ArrowUpRight className="size-4" aria-hidden />
         </span>
       )}

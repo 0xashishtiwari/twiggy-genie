@@ -36,13 +36,13 @@ const RULES = [
 
 export function Personalization() {
   return (
-    <section id="about" className="bg-white py-24 text-neutral-950 sm:py-32">
+    <section id="about" className="bg-surface py-24 text-foreground sm:py-32">
       <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
         <Reveal className="mx-auto max-w-[560px] text-center">
           <h2 className="font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] sm:text-6xl">
             House rules.
           </h2>
-          <p className="pt-5 text-[17px] leading-relaxed text-neutral-600">
+          <p className="pt-5 text-[17px] leading-relaxed text-muted-foreground">
             Your diet, allergens, city and budget live in your profile. The
             backend checks every dish against them, whichever assistant you
             order through.
@@ -52,7 +52,7 @@ export function Personalization() {
         <div className="mx-auto mt-14 max-w-[860px]">
           {RULES.map((rule, index) => (
             <Reveal key={rule.term} delay={index * 0.07}>
-              <div className="flex flex-col gap-1 border-b border-neutral-950/10 py-5 first:border-t sm:flex-row sm:items-baseline sm:gap-0 sm:py-6">
+              <div className="flex flex-col gap-1 border-b border-primary/10 py-5 first:border-t sm:flex-row sm:items-baseline sm:gap-0 sm:py-6">
                 <h3 className="shrink-0 font-serif text-[24px] italic leading-tight sm:w-[320px] sm:whitespace-nowrap sm:text-[28px]">
                   {rule.term}
                 </h3>
@@ -66,9 +66,9 @@ export function Personalization() {
                     delay: index * 0.07 + 0.15,
                     ease: [0.22, 1, 0.36, 1],
                   }}
-                  className="mx-5 hidden flex-1 origin-left -translate-y-1 border-b-2 border-dotted border-neutral-950/35 sm:block"
+                  className="mx-5 hidden flex-1 origin-left -translate-y-1 border-b-2 border-dotted border-primary/35 sm:block"
                 />
-                <p className="text-[15px] leading-relaxed text-neutral-600 sm:max-w-[320px] sm:text-right sm:text-[16px]">
+                <p className="text-[15px] leading-relaxed text-muted-foreground sm:max-w-[320px] sm:text-right sm:text-[16px]">
                   {rule.note}
                 </p>
               </div>

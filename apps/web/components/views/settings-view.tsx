@@ -94,8 +94,8 @@ function Toggle({
       className={cn(
         "relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 cursor-pointer",
         checked
-          ? "bg-forest shadow-[0_2px_12px_rgba(47,74,58,0.4)]"
-          : "bg-muted-dark",
+          ? "bg-primary shadow-lift"
+          : "bg-border",
       )}
     >
       <motion.span
@@ -103,7 +103,7 @@ function Toggle({
         transition={{ type: "spring", stiffness: 500, damping: 32 }}
         className={cn(
           "absolute top-1 size-5 rounded-full shadow",
-          checked ? "right-1 bg-white" : "left-1 bg-white",
+          checked ? "right-1 bg-surface" : "left-1 bg-surface",
         )}
       />
     </button>
@@ -186,7 +186,7 @@ export function SettingsView() {
   });
 
   const inputClass =
-    "w-full rounded-[18px] border border-border bg-muted px-4 py-3 text-[14px] text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-accent/50 focus:ring-4 focus:ring-accent/10 disabled:opacity-60";
+    "w-full rounded-[18px] border border-border bg-muted px-4 py-3 text-[14px] text-foreground outline-none transition placeholder:text-foreground-muted/70 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 disabled:opacity-60";
 
   const initials = displayName
     .split(" ")
@@ -196,36 +196,36 @@ export function SettingsView() {
     .toUpperCase();
 
   return (
-    <div className="chat-bg min-h-full">
+    <div className="min-h-full bg-surface">
       <div className="mx-auto w-full max-w-[680px] px-5 py-8 sm:px-8">
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
         >
-          <h1 className="text-[28px] font-extrabold tracking-tight text-foreground">
+          <h1 className="font-serif text-[32px] font-semibold tracking-tight text-foreground">
             Settings
           </h1>
-          <p className="pt-1 text-[14px] text-muted-foreground">
+          <p className="pt-1 text-[14px] text-foreground-muted">
             These preferences are checked on every order you place.
           </p>
         </motion.div>
 
-        <div className="mt-6 flex items-center gap-4 rounded-panel border border-border bg-surface p-5 shadow-[0_16px_44px_rgba(38,53,43,0.4)]">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-forest text-[17px] font-extrabold text-white">
+        <div className="mt-6 flex items-center gap-4 rounded-panel border border-border bg-surface p-5 shadow-xs">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-[17px] font-extrabold text-primary-foreground">
             {initials}
           </span>
           <div className="min-w-0">
             <p className="truncate text-[16px] font-bold tracking-tight text-foreground">
               {displayName}
             </p>
-            <p className="truncate text-[13px] text-muted-foreground">
+            <p className="truncate text-[13px] text-foreground-muted">
               {displayEmail}
               {profile?.phone ? ` · ${profile.phone}` : ""}
             </p>
             {profile ? (
               <div className="flex flex-wrap gap-1.5 pt-2.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent">
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[11px] font-bold text-primary">
                   <UtensilsCrossed className="size-3" aria-hidden />
                   {{
                     veg: "Vegetarian",
@@ -236,12 +236,12 @@ export function SettingsView() {
                 </span>
                 {profile.defaultBudget > 0 ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-foreground/70 ring-1 ring-border">
-                    <Wallet className="size-3 text-accent" aria-hidden />
+                    <Wallet className="size-3 text-primary" aria-hidden />
                     Usually ₹{profile.defaultBudget}
                   </span>
                 ) : null}
                 <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-foreground/70 ring-1 ring-border">
-                  <Flame className="size-3 text-[#b45a1b]" aria-hidden />
+                  <Flame className="size-3 text-warning" aria-hidden />
                   {SPICE_LABELS[profile.spicePreference] ??
                     profile.spicePreference}
                 </span>
@@ -253,11 +253,11 @@ export function SettingsView() {
         <form
           onSubmit={onSubmit}
           noValidate
-          className="mt-4 space-y-7 rounded-panel border border-border bg-surface p-5 shadow-[0_16px_44px_rgba(38,53,43,0.4)] sm:p-6"
+          className="mt-4 space-y-7 rounded-panel border border-border bg-surface p-5 shadow-xs sm:p-6"
         >
           <section>
             <h2 className="flex items-center gap-2.5 pb-4 text-[15px] font-extrabold tracking-tight text-foreground">
-              <span className="flex size-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <span className="flex size-8 items-center justify-center rounded-xl bg-muted text-primary">
                 <User className="size-4" aria-hidden />
               </span>
               Account
@@ -277,7 +277,7 @@ export function SettingsView() {
                   {...register("name")}
                 />
                 {errors.name ? (
-                  <p className="pt-1.5 text-[12px] text-[#b3261e]">
+                  <p className="pt-1.5 text-[12px] text-destructive">
                     {errors.name.message}
                   </p>
                 ) : null}
@@ -297,7 +297,7 @@ export function SettingsView() {
                   {...register("phone")}
                 />
                 {errors.phone ? (
-                  <p className="pt-1.5 text-[12px] text-[#b3261e]">
+                  <p className="pt-1.5 text-[12px] text-destructive">
                     {errors.phone.message}
                   </p>
                 ) : null}
@@ -318,7 +318,7 @@ export function SettingsView() {
                 disabled
                 {...register("email")}
               />
-              <p className="pt-1.5 text-[12px] text-muted-foreground">
+              <p className="pt-1.5 text-[12px] text-foreground-muted">
                 Email is used to sign in and cannot be changed here yet.
               </p>
             </div>
@@ -326,7 +326,7 @@ export function SettingsView() {
 
           <section className="border-t border-border pt-6">
             <h2 className="flex items-center gap-2.5 pb-4 text-[15px] font-extrabold tracking-tight text-foreground">
-              <span className="flex size-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <span className="flex size-8 items-center justify-center rounded-xl bg-muted text-primary">
                 <MapPin className="size-4" aria-hidden />
               </span>
               Delivery
@@ -346,7 +346,7 @@ export function SettingsView() {
                 {...register("address")}
               />
               {errors.address ? (
-                <p className="pt-1.5 text-[12px] text-[#b3261e]">
+                <p className="pt-1.5 text-[12px] text-destructive">
                   {errors.address.message}
                 </p>
               ) : null}
@@ -367,7 +367,7 @@ export function SettingsView() {
                   {...register("city")}
                 />
                 {errors.city ? (
-                  <p className="pt-1.5 text-[12px] text-[#b3261e]">
+                  <p className="pt-1.5 text-[12px] text-destructive">
                     {errors.city.message}
                   </p>
                 ) : null}
@@ -378,7 +378,7 @@ export function SettingsView() {
                   className="pb-1.5 block text-[13px] font-semibold text-foreground/90"
                 >
                   Latitude{" "}
-                  <span className="font-normal text-muted-foreground">
+                  <span className="font-normal text-foreground-muted">
                     (optional)
                   </span>
                 </label>
@@ -390,7 +390,7 @@ export function SettingsView() {
                   {...register("latitude")}
                 />
                 {errors.latitude ? (
-                  <p className="pt-1.5 text-[12px] text-[#b3261e]">
+                  <p className="pt-1.5 text-[12px] text-destructive">
                     {errors.latitude.message}
                   </p>
                 ) : null}
@@ -401,7 +401,7 @@ export function SettingsView() {
                   className="pb-1.5 block text-[13px] font-semibold text-foreground/90"
                 >
                   Longitude{" "}
-                  <span className="font-normal text-muted-foreground">
+                  <span className="font-normal text-foreground-muted">
                     (optional)
                   </span>
                 </label>
@@ -413,7 +413,7 @@ export function SettingsView() {
                   {...register("longitude")}
                 />
                 {errors.longitude ? (
-                  <p className="pt-1.5 text-[12px] text-[#b3261e]">
+                  <p className="pt-1.5 text-[12px] text-destructive">
                     {errors.longitude.message}
                   </p>
                 ) : null}
@@ -423,7 +423,7 @@ export function SettingsView() {
 
           <section className="border-t border-border pt-6">
             <h2 className="flex items-center gap-2.5 pb-4 text-[15px] font-extrabold tracking-tight text-foreground">
-              <span className="flex size-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <span className="flex size-8 items-center justify-center rounded-xl bg-muted text-primary">
                 <UtensilsCrossed className="size-4" aria-hidden />
               </span>
               Food preferences
@@ -449,8 +449,8 @@ export function SettingsView() {
                   className={cn(
                     "rounded-full border px-3 py-2.5 text-[13px] transition-all duration-200 cursor-pointer",
                     diet === option.value
-                      ? "border-forest bg-forest font-bold text-white shadow-[0_4px_16px_rgba(47,74,58,0.3)]"
-                      : "border-border bg-background/60 font-medium text-muted-foreground hover:border-muted-dark hover:text-foreground",
+                      ? "border-primary bg-primary font-bold text-primary-foreground shadow-lift"
+                      : "border-border bg-background/60 font-medium text-foreground-muted hover:border-border-strong hover:text-foreground",
                   )}
                 >
                   {option.label}
@@ -458,7 +458,7 @@ export function SettingsView() {
               ))}
             </div>
             {errors.diet ? (
-              <p className="pt-1.5 text-[12px] text-[#b3261e]">
+              <p className="pt-1.5 text-[12px] text-destructive">
                 {errors.diet.message}
               </p>
             ) : null}
@@ -477,11 +477,11 @@ export function SettingsView() {
                   placeholder="peanut, dairy, gluten"
                   {...register("allergens")}
                 />
-                <p className="pt-1.5 text-[12px] text-muted-foreground">
+                <p className="pt-1.5 text-[12px] text-foreground-muted">
                   Separate with commas.
                 </p>
                 {errors.allergens ? (
-                  <p className="pt-1.5 text-[12px] text-[#b3261e]">
+                  <p className="pt-1.5 text-[12px] text-destructive">
                     {errors.allergens.message}
                   </p>
                 ) : null}
@@ -503,7 +503,7 @@ export function SettingsView() {
                   {...register("defaultBudget", { valueAsNumber: true })}
                 />
                 {errors.defaultBudget ? (
-                  <p className="pt-1.5 text-[12px] text-[#b3261e]">
+                  <p className="pt-1.5 text-[12px] text-destructive">
                     {errors.defaultBudget.message}
                   </p>
                 ) : null}
@@ -527,8 +527,8 @@ export function SettingsView() {
                     className={cn(
                       "rounded-full px-3.5 py-1.5 text-[13px] transition-all duration-200 cursor-pointer",
                       spice === level
-                        ? "bg-forest font-bold text-white shadow-[0_2px_10px_rgba(47,74,58,0.35)]"
-                        : "font-medium text-muted-foreground hover:text-foreground",
+                        ? "bg-primary font-bold text-primary-foreground shadow-lift"
+                        : "font-medium text-foreground-muted hover:text-foreground",
                     )}
                   >
                     {level}
@@ -539,14 +539,14 @@ export function SettingsView() {
 
             <div className="flex items-center justify-between gap-4 pt-6">
               <div className="flex items-start gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-primary">
                   <Bell className="size-4" aria-hidden />
                 </span>
                 <div>
                   <p className="text-[14px] font-medium text-foreground">
                     Order updates
                   </p>
-                  <p className="text-[12.5px] text-muted-foreground">
+                  <p className="text-[12.5px] text-foreground-muted">
                     Saved with your profile for order updates.
                   </p>
                 </div>
@@ -568,7 +568,7 @@ export function SettingsView() {
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3 text-[13.5px] leading-relaxed text-[#b3261e]"
+              className="rounded-2xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-[13.5px] leading-relaxed text-destructive"
             >
               {formError}
             </motion.p>
@@ -579,7 +579,7 @@ export function SettingsView() {
               <motion.span
                 initial={{ opacity: 0, x: 6 }}
                 animate={{ opacity: 1, x: 0 }}
-                className="inline-flex items-center gap-1.5 text-[13px] font-bold text-accent"
+                className="inline-flex items-center gap-1.5 text-[13px] font-bold text-primary"
               >
                 <Check className="size-4" /> Saved
               </motion.span>
@@ -587,7 +587,7 @@ export function SettingsView() {
             <Button
               type="submit"
               size="md"
-              className="rounded-full bg-forest px-6 font-bold text-white shadow-[0_6px_20px_rgba(47,74,58,0.3)] hover:bg-accent-dark"
+              className="rounded-full bg-primary px-6 font-bold text-primary-foreground shadow-lift hover:bg-primary-hover"
               disabled={isSubmitting}
             >
               {isSubmitting ? (
@@ -600,10 +600,10 @@ export function SettingsView() {
           </div>
         </form>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface p-5 shadow-[0_16px_44px_rgba(38,53,43,0.4)]">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface p-5 shadow-xs">
           <div>
             <p className="text-[14px] font-medium text-foreground">Session</p>
-            <p className="pt-0.5 text-[12.5px] text-muted-foreground">
+            <p className="pt-0.5 text-[12.5px] text-foreground-muted">
               Signed in as {displayEmail}
             </p>
           </div>
@@ -611,7 +611,7 @@ export function SettingsView() {
             type="button"
             variant="outline"
             size="md"
-            className="rounded-full border-red-400/30 bg-red-500/10 px-5 font-semibold text-[#b3261e] hover:bg-red-500/20 hover:text-[#b3261e]"
+            className="rounded-full border-destructive/30 bg-destructive/10 px-5 font-semibold text-destructive hover:bg-destructive/20 hover:text-destructive"
             disabled={auth.isLoggingOut}
             onClick={() => {
               void auth.logout().finally(() => router.replace("/login"));

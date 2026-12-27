@@ -417,7 +417,7 @@ describe("POST /mcp authentication", () => {
 });
 
 describe("MCP tool registration", () => {
-  it("lists exactly the eight commerce tools with schemas and descriptions", async () => {
+  it("lists exactly the ten commerce tools with schemas and descriptions", async () => {
     const { token } = await createUser("list-tools@example.com");
     const sessionId = await initializeSession(token);
     const message = await rpc(token, sessionId, "tools/list", {});
@@ -438,10 +438,12 @@ describe("MCP tool registration", () => {
       "add_to_cart",
       "cancel_order",
       "get_menu",
+      "list_orders",
       "place_order",
       "preview_order",
       "search_restaurants",
       "track_order",
+      "update_preferences",
       "view_cart",
     ]);
     for (const tool of tools) {

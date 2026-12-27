@@ -11,7 +11,8 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, ShoppingBag, Sparkles } from "lucide-react";
+import { Menu, ShoppingBag } from "lucide-react";
+import { GenieLogo } from "@/components/ui/genie-logo";
 import type { Conversation, Dish, Order, Restaurant } from "@/lib/types";
 import { fetchDishes, fetchRestaurants } from "@/lib/api/catalogue";
 import { getApiErrorMessage } from "@/lib/api/errors";
@@ -20,8 +21,6 @@ import { useAuth } from "@/lib/store/auth-context";
 import { useChat } from "@/hooks/use-chat";
 import { SidebarContent, type DashboardView } from "./sidebar";
 import { CartPanel, CartCloseButton } from "./cart-panel";
-import { OpeningIntro } from "./opening-intro";
-import { cn } from "@/lib/utils";
 
 export interface DashboardContextValue {
   chat: ReturnType<typeof useChat>;
@@ -172,6 +171,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     void chat.sendMessage("Show me your most popular dishes");
   };
 
+  /** Empty-cart quick actions: send the prompt in chat (UI only). */
+  const handleCartQuickAction = (prompt: string) => {
+    setCartOpen(false);
+    if (view !== "chat") router.push("/chat");
+    void chat.sendMessage(prompt);
+  };
+
   const handleReorder = async (order: Order) => {
     app.setSelectedRestaurant(order.restaurantId);
     let added = 0;
@@ -254,6 +260,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     onPreviewOrder: handlePreviewOrder,
     onBrowsePopular: handleBrowsePopular,
     onChangeRestaurant: handleChangeRestaurant,
+    onQuickAction: handleCartQuickAction,
   };
 
   const selectedRestaurant = restaurants.find(
@@ -302,38 +309,35 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <DashboardContext.Provider value={dashboardValue}>
-      <div className="flex h-dvh overflow-hidden bg-ivory">
-        <OpeningIntro tone="app" />
+      <div className="flex h-dvh overflow-hidden bg-surface text-foreground">
         {/* Desktop sidebar */}
-        <aside className="hidden w-[272px] shrink-0 lg:block">
-          <div className="m-3 mr-0 h-[calc(100dvh-24px)] overflow-hidden rounded-panel border border-border bg-surface shadow-[0_16px_44px_rgba(38,53,43,0.4)]">
-            <SidebarContent {...sidebarProps} />
-          </div>
+        <aside className="hidden w-[272px] shrink-0 border-r border-border bg-subtle lg:block">
+          <SidebarContent {...sidebarProps} />
         </aside>
 
         {/* Center */}
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main className="flex min-w-0 flex-1 flex-col bg-surface">
           {/* Mobile and tablet top bar */}
-          <header className="flex items-center gap-3 bg-ivory px-4 pb-3 pt-4 lg:hidden">
+          <header className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3 lg:hidden">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open menu"
-              className="flex size-10 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-soft transition hover:bg-muted cursor-pointer"
+              className="flex size-10 items-center justify-center rounded-full border border-border bg-surface text-foreground-secondary shadow-xs transition hover:bg-subtle cursor-pointer"
             >
               <Menu className="size-[18px]" aria-hidden />
             </button>
             <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-[11px] bg-forest text-white shadow-[0_4px_14px_rgba(47,74,58,0.35)]">
-                <Sparkles className="size-4" aria-hidden />
+              <span className="flex size-8 items-center justify-center rounded-[11px] bg-primary text-primary-foreground shadow-xs">
+                <GenieLogo className="size-4" />
               </span>
               <span className="text-[15px] font-extrabold tracking-tight text-foreground">
-                Twiggy<span className="text-accent">Genie</span>
+                Twiggy<span className="text-primary">Genie</span>
               </span>
             </div>
             <div className="ml-auto flex items-center gap-2">
               {view === "chat" && selectedRestaurant ? (
-                <span className="hidden max-w-[150px] items-center gap-1.5 truncate rounded-full bg-accent-soft px-3 py-1.5 text-[12px] font-semibold text-accent min-[480px]:inline-flex">
+                <span className="hidden max-w-[150px] items-center gap-1.5 truncate rounded-full bg-muted px-3 py-1.5 text-[12px] font-semibold text-primary min-[480px]:inline-flex">
                   {selectedRestaurant.name}
                 </span>
               ) : null}
@@ -343,7 +347,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 aria-label={
                   count > 0 ? `Open cart, ${count} items` : "Open cart"
                 }
-                className="relative flex size-10 items-center justify-center rounded-full bg-forest text-white shadow-[0_4px_16px_rgba(47,74,58,0.35)] transition hover:bg-accent-dark cursor-pointer xl:hidden"
+                className="relative flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs transition hover:bg-primary-hover cursor-pointer xl:hidden"
               >
                 <ShoppingBag className="size-[18px]" aria-hidden />
                 {count > 0 ? (
@@ -352,7 +356,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     initial={{ scale: 0.6 }}
                     animate={{ scale: 1 }}
                     transition={{ type: "spring", stiffness: 500, damping: 22 }}
-                    className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-accent-soft text-[10px] font-extrabold text-accent ring-2 ring-ivory"
+                    className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-surface text-[10px] font-extrabold text-primary ring-2 ring-surface"
                   >
                     {count}
                   </motion.span>
@@ -363,7 +367,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
           {/* Desktop chat header */}
           {view === "chat" ? (
-            <div className="hidden items-center justify-end px-7 pt-4 lg:flex xl:hidden">
+            <div className="hidden items-center justify-end bg-surface px-7 pt-4 lg:flex xl:hidden">
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
@@ -371,7 +375,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   aria-label={
                     count > 0 ? `Open cart, ${count} items` : "Open cart"
                   }
-                  className="relative flex size-10 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-soft transition hover:bg-muted cursor-pointer xl:hidden"
+                  className="relative flex size-10 items-center justify-center rounded-full border border-border bg-surface text-foreground-secondary shadow-xs transition hover:bg-subtle cursor-pointer xl:hidden"
                 >
                   <ShoppingBag className="size-[18px]" aria-hidden />
                   {count > 0 ? (
@@ -379,7 +383,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                       key={count}
                       initial={{ scale: 0.6 }}
                       animate={{ scale: 1 }}
-                      className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-forest text-[10px] font-extrabold text-white ring-2 ring-surface"
+                      className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-extrabold text-primary-foreground ring-2 ring-surface"
                     >
                       {count}
                     </motion.span>
@@ -389,24 +393,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </div>
           ) : null}
 
-          <div className="min-h-0 flex-1 overflow-hidden">
-            <div
-              className={cn(
-                "h-full",
-                view === "chat" &&
-                  "lg:mx-3 lg:mb-3 lg:mt-2 lg:overflow-hidden lg:rounded-panel lg:border lg:border-border lg:bg-chat-bg lg:shadow-[0_16px_44px_rgba(38,53,43,0.35)]",
-              )}
-            >
-              {children}
-            </div>
+          <div className="min-h-0 flex-1 overflow-hidden bg-surface">
+            <div className="h-full bg-surface">{children}</div>
           </div>
         </main>
 
         {/* Desktop cart */}
-        <aside className="hidden w-[352px] shrink-0 xl:block">
-          <div className="m-3 ml-0 h-[calc(100dvh-24px)] overflow-hidden rounded-panel border border-border bg-surface shadow-[0_16px_44px_rgba(38,53,43,0.4)]">
-            <CartPanel {...cartProps} />
-          </div>
+        <aside className="hidden w-[352px] shrink-0 border-l border-border bg-subtle xl:block">
+          <CartPanel {...cartProps} />
         </aside>
 
         {/* Mobile sidebar drawer */}
@@ -418,14 +412,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setSidebarOpen(false)}
-                className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] lg:hidden"
+                className="fixed inset-0 z-40 bg-foreground/40 lg:hidden"
               />
               <motion.div
                 initial={{ x: "-100%" }}
                 animate={{ x: 0 }}
                 exit={{ x: "-100%" }}
                 transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                className="fixed inset-y-0 left-0 z-50 m-2 w-[288px] max-w-[86vw] overflow-hidden rounded-panel border border-border bg-surface shadow-[0_20px_60px_rgba(38,53,43,0.6)] lg:hidden"
+                className="fixed inset-y-0 left-0 z-50 w-[288px] max-w-[86vw] overflow-hidden border-r border-border bg-subtle lg:hidden"
                 role="dialog"
                 aria-label="Menu"
               >
@@ -444,14 +438,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setCartOpen(false)}
-                className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] xl:hidden"
+                className="fixed inset-0 z-40 bg-foreground/40 xl:hidden"
               />
               <motion.div
                 initial={{ x: "100%" }}
                 animate={{ x: 0 }}
                 exit={{ x: "100%" }}
                 transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                className="fixed inset-y-0 right-0 z-50 m-2 w-[360px] max-w-[92vw] overflow-hidden rounded-panel border border-border bg-surface shadow-[0_20px_60px_rgba(38,53,43,0.6)] xl:hidden"
+                className="fixed inset-y-0 right-0 z-50 w-[360px] max-w-[92vw] overflow-hidden border-l border-border bg-subtle xl:hidden"
                 role="dialog"
                 aria-label="Your cart"
               >

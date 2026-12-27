@@ -22,14 +22,14 @@ export function VegDot({ vegetarian }: { vegetarian: boolean }) {
       aria-label={vegetarian ? "Vegetarian" : "Non vegetarian"}
       title={vegetarian ? "Vegetarian" : "Non vegetarian"}
       className={cn(
-        "inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] bg-white",
-        vegetarian ? "border-[#1a7a34]" : "border-[#b3261e]",
+        "inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] bg-surface",
+        vegetarian ? "border-success" : "border-destructive",
       )}
     >
       <span
         className={cn(
           "size-2 rounded-full",
-          vegetarian ? "bg-[#1a7a34]" : "bg-[#b3261e]",
+          vegetarian ? "bg-success" : "bg-destructive",
         )}
       />
     </span>

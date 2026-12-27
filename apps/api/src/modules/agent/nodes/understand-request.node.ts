@@ -586,7 +586,8 @@ export async function understandRequestNode(
       lastRecommendedDishIds: state.lastRecommendedDishIds,
       cartItems: state.cartSnapshot?.items ?? [],
       lastOrderId: state.lastOrderId,
-      pendingClarification: state.pendingClarification,
+      pendingClarification:
+        state.pendingClarificationDetail ?? state.pendingClarification,
       profile: {
         diet: state.profileDiet,
         allergens: state.profileAllergens,
@@ -640,6 +641,7 @@ export async function understandRequestNode(
     intent: extraction,
     currentTask: extraction.action,
     pendingClarification: null,
+    pendingClarificationDetail: null,
     errorMessage: null,
     turnOutcome: null,
     turnFacts: {},

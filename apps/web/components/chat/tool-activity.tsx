@@ -53,28 +53,28 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className={cn(
-          "flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border bg-muted py-2.5 pl-3 pr-2.5 text-left backdrop-blur-sm transition-colors duration-200 hover:bg-muted",
-          hasError && !allDone ? "border-red-400/30" : "border-border",
+          "flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border bg-surface/80 py-2.5 pl-3 pr-2.5 text-left shadow-xs backdrop-blur-sm transition-colors duration-200 hover:bg-muted/50",
+          hasError && !allDone ? "border-destructive/25" : "border-border",
         )}
       >
         {allDone ? (
           <span
             className={cn(
               "flex size-5 shrink-0 items-center justify-center rounded-full",
-              hasError ? "bg-red-500 text-white" : "bg-forest text-white",
+              hasError ? "bg-destructive text-primary-foreground" : "bg-primary text-primary-foreground",
             )}
           >
             {hasError ? <X className="size-3" /> : <Check className="size-3" />}
           </span>
         ) : (
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-soft">
-            <Loader2 className="size-3 animate-spin text-accent" />
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted ring-1 ring-border">
+            <Loader2 className="size-3 animate-spin text-primary" />
           </span>
         )}
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground/80">
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-muted-foreground">
           {allDone ? (
             <>
-              <span className="font-semibold text-foreground/90">
+              <span className="font-semibold text-foreground-secondary">
                 Completed
               </span>
               {" · "}
@@ -101,7 +101,7 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
 
       {!allDone ? (
         <div
-          className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted-dark"
+          className="mt-1.5 h-1 overflow-hidden rounded-full bg-border"
           role="progressbar"
           aria-valuenow={progress}
           aria-valuemin={0}
@@ -109,7 +109,7 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
           aria-label="Progress"
         >
           <motion.div
-            className="h-full rounded-full bg-forest"
+            className="h-full rounded-full bg-gradient-to-r from-primary to-warning"
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           />
@@ -127,7 +127,7 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
           >
             <ul className="relative mt-3 space-y-2.5 pb-1 pl-1">
               <span
-                className="absolute bottom-2 left-[13px] top-2 w-px bg-muted-dark"
+                className="absolute bottom-2 left-[13px] top-2 w-px bg-border"
                 aria-hidden
               />
               {steps.map((step) => (
@@ -136,16 +136,16 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
                   className="relative flex items-center gap-3 text-[13px]"
                 >
                   {step.status === "done" ? (
-                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full bg-forest text-white shadow-[0_2px_10px_rgba(47,74,58,0.3)]">
+                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lift">
                       <Check className="size-3" />
                     </span>
                   ) : step.status === "error" ? (
-                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full bg-red-500 text-white shadow-[0_2px_10px_rgba(239,68,68,0.35)]">
+                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full bg-destructive text-primary-foreground shadow-lift">
                       <X className="size-3" />
                     </span>
                   ) : step.status === "active" ? (
-                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-muted shadow-[0_2px_10px_rgba(38,53,43,0.4)]">
-                      <Loader2 className="size-3 animate-spin text-accent" />
+                    <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-muted">
+                      <Loader2 className="size-3 animate-spin text-primary" />
                     </span>
                   ) : (
                     <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground/80">
@@ -159,7 +159,7 @@ export function ToolActivity({ steps }: { steps: ToolStep[] }) {
                       step.status === "active" &&
                         "font-semibold text-foreground",
                       step.status === "pending" && "text-muted-foreground",
-                      step.status === "error" && "text-[#b3261e]",
+                      step.status === "error" && "text-destructive",
                     )}
                   >
                     {step.label}

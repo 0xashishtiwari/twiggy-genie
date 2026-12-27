@@ -98,9 +98,9 @@ function toRecommendationRestaurant(
 /**
  * Events emitted by POST /api/agent/chat. The backend currently
  * emits message_start, status, tool_start, tool_result,
- * checkout_preview, approval_required, error and message_complete;
- * message_delta / clarification_required are accepted for forward
- * compatibility. Unknown event types pass through untouched.
+ * checkout_preview, approval_required, clarification_required,
+ * error and message_complete; message_delta streams the reply text.
+ * Unknown event types pass through untouched.
  */
 export type AgentServerEvent =
   | { type: "message_start"; threadId: string }
@@ -127,7 +127,12 @@ export type AgentServerEvent =
       dishes?: RecommendationDishPayload[];
       restaurants?: RecommendationRestaurantPayload[];
     }
-  | { type: "clarification_required"; question?: string }
+  | {
+      type: "clarification_required";
+      question?: string;
+      missingField?: string;
+      options?: string[];
+    }
   | { type: "message_delta"; text: string }
   | {
       type: "message_complete";
@@ -211,13 +216,23 @@ export function toAgentEvent(event: SseEvent): AgentServerEvent {
         ...(restaurants && restaurants.length > 0 ? { restaurants } : {}),
       };
     }
-    case "clarification_required":
+    case "clarification_required": {
+      const options = Array.isArray(data["options"])
+        ? (data["options"] as unknown[]).filter(
+            (o): o is string => typeof o === "string" && o.trim().length > 0,
+          )
+        : undefined;
       return {
         type: "clarification_required",
         ...(typeof data["question"] === "string"
           ? { question: data["question"] }
           : {}),
+        ...(typeof data["missingField"] === "string"
+          ? { missingField: data["missingField"] }
+          : {}),
+        ...(options !== undefined && options.length > 0 ? { options } : {}),
       };
+    }
     case "message_delta":
       return {
         type: "message_delta",

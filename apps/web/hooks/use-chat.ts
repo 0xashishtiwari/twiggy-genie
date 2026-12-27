@@ -29,6 +29,8 @@ const TOOL_LABELS: Record<string, string> = {
   place_order: "Placing your order",
   track_order: "Tracking your order",
   cancel_order: "Cancelling your order",
+  list_orders: "Checking your past orders",
+  update_preferences: "Updating your preferences",
 };
 
 const NODE_LABELS: Record<string, string> = {
@@ -321,8 +323,15 @@ export function useChat() {
                 });
                 break;
               case "clarification_required":
+                // The question text itself arrives via message_delta /
+                // message_complete right after; here we only attach the
+                // quick-reply options, which message-bubble renders as
+                // clickable suggestion chips.
                 patchMessage(conversationId, assistantId, {
-                  content: event.question ?? "",
+                  suggestions:
+                    event.options && event.options.length > 0
+                      ? event.options
+                      : undefined,
                 });
                 break;
               case "message_delta":

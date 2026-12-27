@@ -39,6 +39,20 @@ type IntentExtraction =
 type AgentService =
   import("../src/modules/agent/agent.service.js").AgentService;
 type AgentLlm = import("../src/modules/agent/agent.types.js").AgentLlm;
+type ToolCallRecord =
+  import("../src/modules/agent/agent.types.js").ToolCallRecord;
+type ToolLoopInput =
+  import("../src/modules/agent/agent.types.js").ToolLoopInput;
+type ToolLoopHooks =
+  import("../src/modules/agent/agent.types.js").ToolLoopHooks;
+type ToolLoopResult =
+  import("../src/modules/agent/agent.types.js").ToolLoopResult;
+
+let invokeMcpToolImpl: (
+  tools: Map<string, DynamicStructuredTool>,
+  name: string,
+  args: Record<string, unknown>,
+) => Promise<{ structured: unknown; text: string }>;
 
 class StubLlm implements AgentLlm {
   readonly modelName = "stub-model";
@@ -54,6 +68,89 @@ class StubLlm implements AgentLlm {
 
   getLastUsage(): { inputTokens: number; outputTokens: number } | null {
     return null;
+  }
+}
+
+interface LoopScriptCtx {
+  calls: ToolCallRecord[];
+  call: (
+    name: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ record: ToolCallRecord; stopped: boolean }>;
+}
+
+/**
+ * LLM stub for the agent_loop path: instead of queued intent
+ * extractions it runs a scripted tool loop (search → menu → …),
+ * honouring the same guard hooks the production loop uses, so the
+ * node-side validation/interception is exercised end to end.
+ */
+class LoopStubLlm extends StubLlm {
+  boundToolNames: string[] = [];
+  script: (ctx: LoopScriptCtx) => Promise<ToolLoopResult> = async (ctx) => ({
+    text: "stub loop reply",
+    calls: ctx.calls,
+    stoppedEarly: false,
+  });
+
+  async runToolLoop(
+    input: ToolLoopInput,
+    hooks: ToolLoopHooks = {},
+  ): Promise<ToolLoopResult> {
+    this.boundToolNames = [...input.tools.keys()];
+    const calls: ToolCallRecord[] = [];
+    const ctx: LoopScriptCtx = {
+      calls,
+      call: async (name, args) => {
+        const startedAt = Date.now();
+        const blocked = hooks.validateCall?.(name, args) ?? null;
+        if (blocked !== null) {
+          const record: ToolCallRecord = {
+            name,
+            args,
+            ok: false,
+            durationMs: Date.now() - startedAt,
+            error: blocked,
+          };
+          calls.push(record);
+          const stopped = hooks.onToolResult?.(record) === true;
+          return { record, stopped };
+        }
+        hooks.onToolStart?.(name, args);
+        try {
+          const { structured, text } = await invokeMcpToolImpl(
+            input.tools,
+            name,
+            args,
+          );
+          const transformed = hooks.transformResult
+            ? hooks.transformResult(name, args, structured)
+            : { content: text, result: structured };
+          const record: ToolCallRecord = {
+            name,
+            args,
+            ok: true,
+            durationMs: Date.now() - startedAt,
+            result: transformed.result,
+          };
+          calls.push(record);
+          const stopped = hooks.onToolResult?.(record) === true;
+          return { record, stopped };
+        } catch (err) {
+          const record: ToolCallRecord = {
+            name,
+            args,
+            ok: false,
+            durationMs: Date.now() - startedAt,
+            error: String((err as Error)?.message ?? err),
+          };
+          calls.push(record);
+          const stopped = hooks.onToolResult?.(record) === true;
+          return { record, stopped };
+        }
+      },
+    };
+    return this.script(ctx);
   }
 }
 
@@ -206,6 +303,7 @@ beforeAll(async () => {
   const mcpClientModule =
     await import("../src/modules/agent/services/mcp-client.service.js");
   createMcpAdapterToolFactory = mcpClientModule.createMcpAdapterToolFactory;
+  invokeMcpToolImpl = mcpClientModule.invokeMcpTool;
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolvePromise) => {
     server.once("listening", resolvePromise);
@@ -1136,6 +1234,115 @@ describe("approval security", () => {
     const tracked = await chat(service, user, "Track my order");
     expect(tracked.text).toContain("PLACED");
     expect(tracked.text).toContain(approved.orderId!);
+  });
+});
+
+describe("llm tool loop (agent_loop)", () => {
+  it("discovers tools and answers from real menu results without place_order bound", async () => {
+    const user = await createUser("agent-loop-discover@example.com");
+    const llm = new LoopStubLlm();
+    llm.script = async (ctx) => {
+      await ctx.call("search_restaurants", { city: "Bengaluru" });
+      await ctx.call("get_menu", {
+        restaurantId: "R001",
+        search: "paneer",
+        vegType: "veg",
+        excludeAllergens: ["peanut"],
+      });
+      return {
+        text: "I found some paneer options that fit your preferences.",
+        calls: ctx.calls,
+        stoppedEarly: false,
+      };
+    };
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(service, user, "paneer please");
+    expect(text).toContain("I found some paneer options");
+    const dishes = recommendationsOf(events)?.dishes ?? [];
+    expect(dishes.map((d) => d.dishId)).toContain("D1002");
+    expect(dishes.map((d) => d.dishId)).not.toContain("D1003"); // peanut
+    expect(events.some((e) => e.type === "tool_start" && e.tool === "get_menu")).toBe(true);
+    // place_order must never be offered to the model; new generic
+    // tools are discovered automatically from the MCP server.
+    expect(llm.boundToolNames).not.toContain("place_order");
+    expect(llm.boundToolNames).not.toContain("twiggy_place_order");
+    expect(llm.boundToolNames).toContain("list_orders");
+    expect(llm.boundToolNames).toContain("update_preferences");
+    expect(await cartItems(user.token)).toEqual([]);
+  });
+
+  it("blocks an invented restaurantId and lets the loop recover with a real search", async () => {
+    const user = await createUser("agent-loop-invented@example.com");
+    const llm = new LoopStubLlm();
+    llm.script = async (ctx) => {
+      const bad = await ctx.call("get_menu", { restaurantId: "r1" });
+      expect(bad.record.ok).toBe(false);
+      expect(bad.record.error).toContain("Unknown restaurantId");
+      await ctx.call("search_restaurants", { city: "Bengaluru" });
+      await ctx.call("get_menu", { restaurantId: "R001", search: "dosa" });
+      return {
+        text: "Recovered and found dosa options.",
+        calls: ctx.calls,
+        stoppedEarly: false,
+      };
+    };
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(service, user, "dosa please");
+    expect(text).toContain("Recovered");
+    expect(
+      recommendationsOf(events)?.dishes?.some((d) => d.dishId === "D1005"),
+    ).toBe(true);
+    expect(
+      events.some(
+        (e) => e.type === "tool_result" && e.tool === "get_menu" && e.ok === false,
+      ),
+    ).toBe(true);
+  });
+
+  it("stops at preview_order, interrupts for approval, and places only after approve", async () => {
+    const user = await createUser("agent-loop-preview@example.com");
+    const llm = new LoopStubLlm();
+    llm.script = async (ctx) => {
+      await ctx.call("search_restaurants", { city: "Bengaluru" });
+      await ctx.call("get_menu", { restaurantId: "R001", search: "dosa" });
+      await ctx.call("add_to_cart", { dishId: "D1005", quantity: 1 });
+      const previewed = await ctx.call("preview_order", {});
+      expect(previewed.stopped).toBe(true);
+      return { text: null, calls: ctx.calls, stoppedEarly: true };
+    };
+    const service = await makeService(llm);
+
+    const first = await chat(service, user, "add a masala dosa and checkout");
+    expect(first.awaitingApproval).toBe(true);
+    expect(first.text).toContain("order preview");
+    expect(getFake().__orders).toHaveLength(0);
+    expect(llm.boundToolNames).not.toContain("place_order");
+
+    const approved = await service.approve({
+      userId: user.userId,
+      token: user.token,
+      threadId: first.threadId,
+      approved: true,
+    });
+    expect(approved.orderId).toBeDefined();
+    expect(getFake().__orders).toHaveLength(1);
+  });
+
+  it("answers directly with no tool calls when the loop decides none are needed", async () => {
+    const user = await createUser("agent-loop-general@example.com");
+    const llm = new LoopStubLlm();
+    llm.script = async (ctx) => ({
+      text: "Hi! I'm Genie. What are you in the mood for?",
+      calls: ctx.calls,
+      stoppedEarly: false,
+    });
+    const service = await makeService(llm);
+
+    const { events, text } = await chat(service, user, "hello genie");
+    expect(text).toContain("What are you in the mood for?");
+    expect(events.some((e) => e.type === "tool_start")).toBe(false);
   });
 });
 

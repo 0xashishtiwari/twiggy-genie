@@ -3,6 +3,7 @@ import { Annotation, messagesStateReducer } from "@langchain/langgraph";
 import type {
   CartSnapshotFacts,
   IntentExtraction,
+  PendingClarificationFacts,
   PendingPreviewFacts,
   RecommendedDishFacts,
   ToolTraceEntry,
@@ -21,9 +22,9 @@ export type ApprovalStatus =
  * no API keys and no tool credentials — the authenticated user's
  * bearer token is re-supplied per request through LangGraph config
  * (never persisted), and approval is never inferred from history:
- * `pendingConfirmationId`/`pendingPreview` are written only by the
- * deterministic checkout-preview node from a real preview_order
- * response.
+ * `pendingConfirmationId`/`pendingPreview` are written only from a
+ * real preview_order tool response (deterministic checkout-preview
+ * node, or the LLM tool loop intercepting that same tool).
  */
 export const AgentState = Annotation.Root({
   messages: Annotation<BaseMessage[]>({
@@ -55,6 +56,10 @@ export const AgentState = Annotation.Root({
     default: () => null,
   }),
   pendingClarification: Annotation<string | null>({
+    reducer: replace,
+    default: () => null,
+  }),
+  pendingClarificationDetail: Annotation<PendingClarificationFacts | null>({
     reducer: replace,
     default: () => null,
   }),
@@ -99,6 +104,12 @@ export const AgentState = Annotation.Root({
     default: () => null,
   }),
   currentTask: Annotation<string | null>({
+    reducer: replace,
+    default: () => null,
+  }),
+  /** Final reply text from the LLM tool loop (validated against
+   * tool facts by the response node before use). */
+  agentFinalText: Annotation<string | null>({
     reducer: replace,
     default: () => null,
   }),

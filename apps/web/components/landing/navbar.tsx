@@ -8,7 +8,8 @@ import {
   useMotionValueEvent,
   useScroll,
 } from "framer-motion";
-import { ArrowUpRight, Menu, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
+import { GenieLogo } from "@/components/ui/genie-logo";
 
 const LINKS = [
   { label: "How it works", href: "#how" },
@@ -38,17 +39,17 @@ export function Navbar() {
         <div className="pointer-events-auto relative">
           <nav
             aria-label="Primary"
-            className="flex items-center gap-1 rounded-full bg-white p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-black/5 sm:gap-2 sm:pr-3"
+            className="flex items-center gap-1 rounded-full bg-surface p-1.5 shadow-lift ring-1 ring-foreground/5 sm:gap-2 sm:pr-3"
           >
             <Link
               href="/"
               className="flex items-center gap-2.5 rounded-full py-0.5 pl-0.5 pr-2"
               aria-label="Twiggy Genie home"
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-neutral-950 text-white">
-                <Sparkles className="size-4" aria-hidden />
+              <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <GenieLogo className="size-4" />
               </span>
-              <span className="hidden font-serif text-[19px] font-semibold italic tracking-tight text-neutral-950 sm:inline">
+              <span className="hidden font-serif text-[19px] font-semibold italic tracking-tight text-foreground sm:inline">
                 Twiggy Genie
               </span>
             </Link>
@@ -58,7 +59,7 @@ export function Navbar() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="block rounded-full px-3.5 py-2 text-[14px] text-neutral-800 transition hover:bg-neutral-100"
+                    className="block rounded-full px-3.5 py-2 text-[14px] text-foreground-secondary transition hover:bg-muted"
                   >
                     {link.label}
                   </Link>
@@ -71,7 +72,7 @@ export function Navbar() {
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? "Close menu" : "Open menu"}
-              className="flex size-9 items-center justify-center rounded-full text-neutral-900 transition hover:bg-neutral-100 md:hidden cursor-pointer"
+              className="flex size-9 items-center justify-center rounded-full text-foreground transition hover:bg-muted md:hidden cursor-pointer"
             >
               {menuOpen ? (
                 <X className="size-5" />
@@ -88,7 +89,7 @@ export function Navbar() {
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute left-0 top-[calc(100%+8px)] w-56 overflow-hidden rounded-3xl bg-white shadow-[0_20px_50px_rgba(0,0,0,0.18)] ring-1 ring-black/5 md:hidden"
+                className="absolute left-0 top-[calc(100%+8px)] w-56 overflow-hidden rounded-3xl bg-surface shadow-lift ring-1 ring-foreground/5 md:hidden"
               >
                 <ul className="p-2">
                   {LINKS.map((link) => (
@@ -96,7 +97,7 @@ export function Navbar() {
                       <Link
                         href={link.href}
                         onClick={() => setMenuOpen(false)}
-                        className="block rounded-2xl px-3.5 py-2.5 text-[15px] text-neutral-800 transition hover:bg-neutral-100"
+                        className="block rounded-2xl px-3.5 py-2.5 text-[15px] text-foreground-secondary transition hover:bg-muted"
                       >
                         {link.label}
                       </Link>
@@ -106,7 +107,7 @@ export function Navbar() {
                     <Link
                       href="/login"
                       onClick={() => setMenuOpen(false)}
-                      className="block rounded-2xl px-3.5 py-2.5 text-center text-[15px] font-medium text-neutral-950 transition hover:bg-neutral-100"
+                      className="block rounded-2xl px-3.5 py-2.5 text-center text-[15px] font-medium text-foreground transition hover:bg-muted"
                     >
                       Log in
                     </Link>
@@ -115,7 +116,7 @@ export function Navbar() {
                     <Link
                       href="/signup"
                       onClick={() => setMenuOpen(false)}
-                      className="block rounded-2xl bg-neutral-950 px-3.5 py-2.5 text-center text-[15px] font-medium text-white"
+                      className="block rounded-2xl bg-primary px-3.5 py-2.5 text-center text-[15px] font-medium text-primary-foreground"
                     >
                       Sign up free
                     </Link>
@@ -129,13 +130,13 @@ export function Navbar() {
         <div className="pointer-events-auto flex items-center gap-2">
           <Link
             href="/login"
-            className="hidden rounded-full bg-white/80 px-4 py-2.5 text-[14px] font-medium text-neutral-800 shadow-[0_12px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/5 backdrop-blur transition hover:bg-white sm:block"
+            className="hidden rounded-full bg-surface/80 px-4 py-2.5 text-[14px] font-medium text-foreground-secondary shadow-lift ring-1 ring-foreground/5 backdrop-blur transition hover:bg-surface sm:block"
           >
             Log in
           </Link>
           <Link
             href="/chat"
-            className="inline-flex items-center gap-1.5 rounded-full bg-neutral-950 px-4.5 py-2.5 text-[14px] font-medium text-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] transition hover:bg-neutral-800 active:scale-[0.98] sm:px-5"
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4.5 py-2.5 text-[14px] font-medium text-primary-foreground shadow-lift transition hover:bg-primary-hover active:scale-[0.98] sm:px-5"
           >
             Start ordering
             <ArrowUpRight className="size-4" aria-hidden />

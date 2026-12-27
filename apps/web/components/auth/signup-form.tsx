@@ -71,13 +71,13 @@ export function SignupForm() {
         transition={{ type: "spring", stiffness: 260, damping: 20 }}
         className="w-full max-w-[420px] text-center"
       >
-        <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#eaf5ec] text-[#1a7a34]">
+        <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
           <Check className="size-6" aria-hidden />
         </span>
-        <h1 className="pt-6 font-serif text-4xl italic leading-tight text-neutral-950">
+        <h1 className="pt-6 font-serif text-4xl italic leading-tight text-foreground">
           Account created.
         </h1>
-        <p className="flex items-center justify-center gap-2 pt-4 text-[15px] text-neutral-600">
+        <p className="flex items-center justify-center gap-2 pt-4 text-[15px] text-muted-foreground">
           <Loader2 className="size-4 animate-spin" aria-hidden />
           Logging you in…
         </p>
@@ -91,7 +91,7 @@ export function SignupForm() {
         initial={reduceMotion ? undefined : { opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        className="font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] text-neutral-950"
+        className="font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] text-foreground"
       >
         Create your account.
       </motion.h1>
@@ -99,7 +99,7 @@ export function SignupForm() {
         initial={reduceMotion ? undefined : { opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-        className="pt-4 text-[16px] leading-relaxed text-neutral-600"
+        className="pt-4 text-[16px] leading-relaxed text-muted-foreground"
       >
         Save your diet, allergens and budget once. They get checked on
         every order.
@@ -157,7 +157,7 @@ export function SignupForm() {
             initial={reduceMotion ? undefined : { opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-6 rounded-2xl bg-[#fdf0ef] px-4 py-3 text-[13.5px] leading-relaxed text-[#b3261e]"
+            className="mt-6 rounded-2xl bg-destructive-soft px-4 py-3 text-[13.5px] leading-relaxed text-destructive"
           >
             {formError}
           </motion.p>
@@ -167,7 +167,7 @@ export function SignupForm() {
           type="submit"
           whileTap={reduceMotion ? undefined : { scale: 0.98 }}
           disabled={submitting}
-          className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-neutral-950 text-[15px] font-medium text-white transition hover:bg-neutral-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+          className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-medium text-primary-foreground transition hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
         >
           {submitting ? (
             <>
@@ -180,11 +180,11 @@ export function SignupForm() {
         </motion.button>
       </motion.form>
 
-      <p className="pt-7 text-center text-[14px] text-neutral-600">
+      <p className="pt-7 text-center text-[14px] text-muted-foreground">
         Already have an account?{" "}
         <Link
           href="/login"
-          className="font-medium text-neutral-950 underline decoration-neutral-300 underline-offset-4 transition hover:decoration-neutral-950"
+          className="font-medium text-foreground underline decoration-border-strong underline-offset-4 transition hover:decoration-primary"
         >
           Log in
         </Link>

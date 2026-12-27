@@ -220,17 +220,19 @@ function textOf(result: Awaited<ReturnType<Client["callTool"]>>): string {
 }
 
 describe("createMcpServer (in-memory, mocked services)", () => {
-  it("registers exactly the eight commerce tools", async () => {
+  it("registers exactly the ten commerce tools", async () => {
     const client = await connect(makeMockDeps());
     const listed = await client.listTools();
     expect(listed.tools.map((t) => t.name).sort()).toEqual([
       "add_to_cart",
       "cancel_order",
       "get_menu",
+      "list_orders",
       "place_order",
       "preview_order",
       "search_restaurants",
       "track_order",
+      "update_preferences",
       "view_cart",
     ]);
   });

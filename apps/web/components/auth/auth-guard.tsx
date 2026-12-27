@@ -3,26 +3,22 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/store/auth-context";
-import { AppLoader } from "@/components/ui/app-loader";
+import { AppShellSkeleton } from "@/components/layout/app-shell-skeleton";
 
-export function AuthLoadingScreen({
-  label = "Welcome back",
-}: {
-  label?: string;
-}) {
+export function AuthLoadingScreen() {
   // Fixed overlay: this screen renders inside the auth page shell's
-  // centered column, which would otherwise squeeze the loader into a
+  // centered column, which would otherwise squeeze the skeleton into a
   // narrow strip instead of covering the viewport.
   return (
     <div className="fixed inset-0 z-[100]">
-      <AppLoader label={label} tone="ivory" className="h-full" />
+      <AppShellSkeleton />
     </div>
   );
 }
 
 /**
  * Protects authenticated layouts. While /api/auth/me resolves it shows
- * a loading screen; unauthenticated users are redirected to /login with
+ * the app-shell skeleton; unauthenticated users are redirected to /login with
  * a next parameter so they return to the page they asked for. The
  * backend remains the authority: it verifies the session on every API
  * request, this guard only handles navigation.

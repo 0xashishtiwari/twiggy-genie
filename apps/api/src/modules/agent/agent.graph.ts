@@ -1,7 +1,10 @@
+import type { RunnableConfig } from "@langchain/core/runnables";
 import { END, START, StateGraph } from "@langchain/langgraph";
 import type { AgentStateType } from "./agent.state";
 import { AgentState } from "./agent.state";
 import type { AgentCheckpointer } from "./agent.checkpointer";
+import { runtimeFromConfig } from "./agent.types";
+import { agentLoopNode } from "./nodes/agent-loop.node";
 import { approvalNode } from "./nodes/approval.node";
 import { checkoutPreviewNode } from "./nodes/checkout-preview.node";
 import { clarificationNode } from "./nodes/clarification.node";
@@ -34,23 +37,47 @@ function routeAfterPreview(state: AgentStateType): string {
   return state.turnOutcome === "error" ? "response" : "approval";
 }
 
+/** LLMs that can drive the generic MCP tool loop take it directly
+ * after context loading; everyone else (no key, stubs) keeps the
+ * intent-extraction path below. */
+function routeAfterLoadContext(
+  _state: AgentStateType,
+  config?: RunnableConfig,
+): string {
+  const { agentLlm } = runtimeFromConfig(config);
+  return typeof agentLlm?.runToolLoop === "function"
+    ? "agent_loop"
+    : "understand_request";
+}
+
+function routeAfterAgentLoop(state: AgentStateType): string {
+  if (state.turnOutcome === "error") return "response";
+  if (state.pendingPreview !== null) return "approval";
+  return "validate_results";
+}
+
 function routeAfterApproval(state: AgentStateType): string {
   return state.approvalStatus === "approved" ? "order_placement" : "response";
 }
 
 /**
- * Genie graph (understanding-first):
- * load_context (deterministic profile/usual) -> understand (single
- * structured LLM planning call, never executes) -> validate_context
- * (deterministic policy) -> clarification | checkout preview |
- * tool execution -> validate_results (deterministic result checks)
- * -> response. Checkout still interrupts at approval for explicit
- * user confirmation via POST /api/agent/approve. Checkpointed per
- * thread.
+ * Genie graph. load_context (deterministic profile/usual) is shared,
+ * then either:
+ * - agent_loop: LLM drives the discovered MCP tools step by step
+ *   (backend guard hooks vet every call; preview hands off to
+ *   approval), or
+ * - understanding-first fallback (no LLM tool loop available):
+ *   understand (structured LLM planning call / heuristic) ->
+ *   validate_context (deterministic policy) -> clarification |
+ *   checkout preview | tool execution.
+ * Both converge on validate_results -> response. Checkout always
+ * interrupts at approval for explicit user confirmation via
+ * POST /api/agent/approve. Checkpointed per thread.
  */
 export function buildAgentGraph(checkpointer: AgentCheckpointer) {
   return new StateGraph(AgentState)
     .addNode("load_context", loadContextNode)
+    .addNode("agent_loop", agentLoopNode)
     .addNode("understand_request", understandRequestNode)
     .addNode("validate_context", validateContextNode)
     .addNode("clarification", clarificationNode)
@@ -61,7 +88,15 @@ export function buildAgentGraph(checkpointer: AgentCheckpointer) {
     .addNode("order_placement", orderPlacementNode)
     .addNode("response", responseNode)
     .addEdge(START, "load_context")
-    .addEdge("load_context", "understand_request")
+    .addConditionalEdges("load_context", routeAfterLoadContext, {
+      agent_loop: "agent_loop",
+      understand_request: "understand_request",
+    })
+    .addConditionalEdges("agent_loop", routeAfterAgentLoop, {
+      approval: "approval",
+      validate_results: "validate_results",
+      response: "response",
+    })
     .addEdge("understand_request", "validate_context")
     .addConditionalEdges("validate_context", routeAfterValidate, {
       clarification: "clarification",

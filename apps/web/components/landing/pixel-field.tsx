@@ -1,11 +1,11 @@
 export const PIXEL_COLORS = [
-  "#0091FF",
-  "#0091FF",
-  "#4DB2FF",
-  "#7CC4FF",
-  "#A9D8FF",
-  "#D6EEFF",
-  "#0077DD",
+  "var(--color-pixel-1)",
+  "var(--color-pixel-1)",
+  "var(--color-pixel-2)",
+  "var(--color-pixel-3)",
+  "var(--color-pixel-4)",
+  "var(--color-pixel-5)",
+  "var(--color-pixel-6)",
 ];
 
 export interface PixelBlock {
@@ -38,7 +38,7 @@ export function makePixels(
   const blocks: PixelBlock[] = [];
   for (let i = 0; i < count; i++) {
     const color =
-      PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "#0091FF";
+      PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "var(--color-pixel-1)";
     const small = rand() > 0.78;
     let left = 0;
     let top = 0;

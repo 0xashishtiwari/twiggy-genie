@@ -12,7 +12,6 @@ import {
   Minus,
   Plus,
   ShoppingBag,
-  Sparkles,
   Trash2,
   UtensilsCrossed,
   X,
@@ -22,6 +21,7 @@ import { FREE_DELIVERY_THRESHOLD } from "@/lib/cart-utils";
 import { useApp } from "@/lib/store/app-context";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { GenieLogo } from "@/components/ui/genie-logo";
 import { cn } from "@/lib/utils";
 
 interface CartPanelProps {
@@ -30,8 +30,16 @@ interface CartPanelProps {
   onPreviewOrder: () => void;
   onBrowsePopular: () => void;
   onChangeRestaurant: (restaurant: Restaurant) => void;
+  /** Empty-cart quick actions: send a prompt in chat. */
+  onQuickAction?: (prompt: string) => void;
   compact?: boolean;
 }
+
+const EMPTY_CART_SUGGESTIONS = [
+  { label: "My usual", prompt: "my usual" },
+  { label: "Popular dishes", prompt: "Show me your most popular dishes" },
+  { label: "Under ₹300", prompt: "Find me good dishes under ₹300" },
+];
 
 /**
  * Backend-cart panel (dark dashboard theme). Items, prices and
@@ -45,8 +53,14 @@ export function CartPanel({
   onPreviewOrder,
   onBrowsePopular,
   onChangeRestaurant,
+  onQuickAction,
   compact = false,
 }: CartPanelProps) {
+  const quickAction =
+    onQuickAction ??
+    ((prompt: string) => {
+      if (prompt === EMPTY_CART_SUGGESTIONS[1]?.prompt) onBrowsePopular();
+    });
   const app = useApp();
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -61,38 +75,38 @@ export function CartPanel({
     dishes.find((d) => d.id === dishId)?.image;
 
   return (
-    <div className="flex h-full flex-col text-foreground">
+    <div className="flex h-full flex-col bg-subtle bg-gradient-to-b from-surface via-subtle to-muted/30 text-foreground">
       <div className="flex items-center justify-between px-5 pt-6">
         <div>
           <h2 className="flex items-center gap-2 text-[19px] font-extrabold tracking-tight">
             Your cart
             {count > 0 ? (
-              <span className="rounded-full bg-forest px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-white">
+              <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-primary-foreground">
                 {count}
               </span>
             ) : null}
           </h2>
-          <p className="pt-0.5 text-[12px] text-muted-foreground">
+          <p className="pt-0.5 text-[12px] text-foreground-muted">
             {count === 0
               ? "Nothing here yet"
               : `${count} item${count === 1 ? "" : "s"} · review anytime`}
           </p>
         </div>
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-muted text-accent ring-1 ring-border">
+        <span className="flex size-11 items-center justify-center rounded-2xl bg-surface text-primary shadow-xs ring-1 ring-border">
           <ShoppingBag className="size-5" aria-hidden />
         </span>
       </div>
 
       {app.cartError ? (
-        <div className="mx-5 mt-4 rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3">
-          <p className="text-[13px] leading-relaxed text-[#b3261e]">
+        <div className="mx-5 mt-4 rounded-2xl border border-destructive/25 bg-destructive/10 px-4 py-3">
+          <p className="text-[13px] leading-relaxed text-destructive">
             {app.cartError}
           </p>
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
             <button
               type="button"
               onClick={() => app.refetchCart()}
-              className="cursor-pointer text-[12px] font-medium text-[#b3261e] underline underline-offset-2"
+              className="cursor-pointer text-[12px] font-medium text-destructive underline underline-offset-2"
             >
               Retry loading cart
             </button>
@@ -100,7 +114,7 @@ export function CartPanel({
               <button
                 type="button"
                 onClick={() => void app.clearCart().catch(() => undefined)}
-                className="cursor-pointer text-[12px] font-medium text-[#b3261e] underline underline-offset-2"
+                className="cursor-pointer text-[12px] font-medium text-destructive underline underline-offset-2"
               >
                 Clear cart to switch restaurant
               </button>
@@ -111,16 +125,16 @@ export function CartPanel({
 
       {restaurant ? (
         <div className="px-5 pt-4">
-          <div className="rounded-[20px] border border-border bg-muted p-3.5">
+          <div className="rounded-2xl border border-border bg-surface p-3.5 shadow-xs">
             <div className="flex items-center gap-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-muted text-primary">
                 <UtensilsCrossed className="size-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1 leading-tight">
                 <p className="truncate text-[14px] font-semibold text-foreground">
                   {restaurant.name}
                 </p>
-                <p className="flex items-center gap-1 pt-0.5 text-[12px] text-muted-foreground">
+                <p className="flex items-center gap-1 pt-0.5 text-[12px] text-foreground-muted">
                   <Clock className="size-3 shrink-0" aria-hidden />
                   <span className="truncate">
                     {restaurant.isAvailable ? "Open now" : "Closed"} ·{" "}
@@ -132,7 +146,7 @@ export function CartPanel({
                 type="button"
                 onClick={() => setPickerOpen((v) => !v)}
                 aria-expanded={pickerOpen}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-muted px-3 py-1.5 text-[12px] font-semibold text-accent ring-1 ring-border transition hover:bg-accent-soft"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-[12px] font-semibold text-primary ring-1 ring-border transition hover:bg-muted"
               >
                 Change
                 <ChevronDown
@@ -165,16 +179,16 @@ export function CartPanel({
                               onChangeRestaurant(option);
                               setPickerOpen(false);
                             }}
-                            className="flex w-full cursor-pointer items-center justify-between rounded-2xl px-3 py-2 text-left text-[13px] text-foreground transition hover:bg-muted"
+                            className="flex w-full cursor-pointer items-center justify-between rounded-2xl px-3 py-2 text-left text-[13px] text-foreground-secondary transition hover:bg-subtle"
                           >
                             <span>
                               <span className="font-medium">{option.name}</span>
-                              <span className="block text-[11px] text-muted-foreground">
+                              <span className="block text-[11px] text-foreground-muted">
                                 {option.cuisines.join(" · ")} · {option.area}
                                 {option.isOpen ? "" : " · Closed"}
                               </span>
                             </span>
-                            <span className="text-[12px] text-[#9a5a2e]">
+                            <span className="text-[12px] text-primary">
                               ★ {option.rating}
                             </span>
                           </button>
@@ -190,24 +204,24 @@ export function CartPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {app.cartLoading && lines.length === 0 ? (
-          <p className="flex items-center gap-2 pt-6 text-[13px] text-muted-foreground">
-            <Loader2 className="size-4 animate-spin text-accent" aria-hidden />{" "}
+          <p className="flex items-center gap-2 pt-6 text-[13px] text-foreground-muted">
+            <Loader2 className="size-4 animate-spin text-primary" aria-hidden />{" "}
             Loading your cart…
           </p>
         ) : app.cartLoadError && lines.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
-            <span className="flex size-16 items-center justify-center rounded-full border border-red-400/25 bg-red-500/10 text-[#b3261e]">
+            <span className="flex size-16 items-center justify-center rounded-full border border-destructive/25 bg-destructive-soft text-destructive">
               <ShoppingBag className="size-6" aria-hidden />
             </span>
             <p className="pt-4 text-[15px] font-semibold text-foreground">
               We couldn&apos;t load your cart
             </p>
-            <p className="max-w-[260px] pt-1 text-[13px] leading-relaxed text-muted-foreground">
+            <p className="max-w-[260px] pt-1 text-[13px] leading-relaxed text-foreground-muted">
               {app.cartLoadError}
             </p>
             <Button
               size="sm"
-              className="mt-4 rounded-full bg-forest font-bold text-white hover:bg-accent-dark"
+              className="mt-4 rounded-full bg-primary font-bold text-primary-foreground shadow-xs hover:bg-primary-hover"
               onClick={() => app.refetchCart()}
             >
               Retry
@@ -215,29 +229,44 @@ export function CartPanel({
           </div>
         ) : lines.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
-            <span className="relative flex size-20 items-center justify-center rounded-full border border-dashed border-accent/40 bg-accent-soft/50 text-accent">
-              <ShoppingBag className="size-8" aria-hidden />
+            <span className="relative flex size-16 items-center justify-center rounded-full border border-border bg-surface text-primary shadow-xs">
+              <ShoppingBag className="size-7" aria-hidden />
               <span
-                className="absolute -right-1 -top-1 flex size-6 items-center justify-center rounded-full bg-forest text-[11px] font-extrabold text-white"
+                className="absolute -right-1 -top-1 flex size-6 items-center justify-center rounded-full bg-primary text-[11px] font-extrabold text-primary-foreground"
                 aria-hidden
               >
                 0
               </span>
             </span>
-            <p className="pt-5 text-[16px] font-bold tracking-tight text-foreground">
+            <p className="pt-4 text-[16px] font-bold tracking-tight text-foreground">
               Your cart is empty
             </p>
-            <p className="max-w-[230px] pt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+            <p className="max-w-[230px] pt-1.5 text-[13px] leading-relaxed text-foreground-muted">
               Ask Genie for a dish and it will appear here, ready to preview.
             </p>
             <Button
               size="sm"
-              className="mt-5 rounded-full bg-forest font-bold text-white shadow-[0_6px_20px_rgba(47,74,58,0.25)] hover:bg-accent-dark"
+              className="mt-4 rounded-full bg-primary font-bold text-primary-foreground shadow-xs hover:bg-primary-hover"
               onClick={onBrowsePopular}
             >
-              <Sparkles className="size-3.5" aria-hidden />
+              <GenieLogo className="size-3.5" />
               Browse popular dishes
             </Button>
+            <p className="pt-5 text-[11px] font-bold uppercase tracking-[0.12em] text-foreground-muted">
+              Try asking Genie
+            </p>
+            <div className="flex w-full max-w-[260px] flex-col gap-2 pt-2.5">
+              {EMPTY_CART_SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion.label}
+                  type="button"
+                  onClick={() => quickAction(suggestion.prompt)}
+                  className="w-full cursor-pointer rounded-full border border-border bg-surface px-4 py-2 text-[13px] font-medium text-foreground-secondary shadow-xs transition hover:border-primary/40 hover:bg-muted/50 hover:text-foreground active:scale-[0.99]"
+                >
+                  {suggestion.label}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           <ul className="space-y-2.5">
@@ -252,7 +281,7 @@ export function CartPanel({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: 24, height: 0, marginBottom: 0 }}
                     transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                    className="flex gap-3 rounded-[20px] border border-border bg-muted p-3"
+                    className="flex gap-3 rounded-2xl border border-border bg-surface p-3 shadow-xs"
                   >
                     <div className="card-texture relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl">
                       {image ? (
@@ -265,7 +294,7 @@ export function CartPanel({
                         />
                       ) : (
                         <span
-                          className="font-serif text-[20px] font-semibold italic text-accent/80"
+                          className="font-serif text-[20px] font-semibold italic text-primary/80"
                           aria-hidden
                         >
                           {item.dishName.charAt(0)}
@@ -285,16 +314,16 @@ export function CartPanel({
                               .removeFromCart(item.dishId)
                               .catch(() => undefined)
                           }
-                          className="shrink-0 cursor-pointer rounded-full p-1 text-muted-foreground transition hover:bg-muted hover:text-[#b3261e]"
+                          className="shrink-0 cursor-pointer rounded-full p-1 text-foreground-muted transition hover:bg-destructive-soft hover:text-destructive"
                         >
                           <Trash2 className="size-3.5" aria-hidden />
                         </button>
                       </div>
-                      <p className="text-[12px] text-muted-foreground">
+                      <p className="text-[12px] text-foreground-muted">
                         {formatPrice(item.unitPrice)} each
                       </p>
                       <div className="flex items-center justify-between pt-1.5">
-                        <div className="flex items-center gap-1 rounded-full bg-muted p-0.5 ring-1 ring-border">
+                        <div className="flex items-center gap-1 rounded-full bg-subtle p-0.5 ring-1 ring-border">
                           <button
                             type="button"
                             aria-label={`One less ${item.dishName}`}
@@ -303,7 +332,7 @@ export function CartPanel({
                                 .updateQuantity(item.dishId, item.quantity - 1)
                                 .catch(() => undefined)
                             }
-                            className="flex size-7 cursor-pointer items-center justify-center rounded-full text-foreground transition hover:bg-forest hover:text-white"
+                            className="flex size-7 cursor-pointer items-center justify-center rounded-full text-foreground-secondary transition hover:bg-primary hover:text-primary-foreground"
                           >
                             <Minus className="size-3.5" aria-hidden />
                           </button>
@@ -324,7 +353,7 @@ export function CartPanel({
                                 .updateQuantity(item.dishId, item.quantity + 1)
                                 .catch(() => undefined)
                             }
-                            className="flex size-7 cursor-pointer items-center justify-center rounded-full text-foreground transition hover:bg-forest hover:text-white"
+                            className="flex size-7 cursor-pointer items-center justify-center rounded-full text-foreground-secondary transition hover:bg-primary hover:text-primary-foreground"
                           >
                             <Plus className="size-3.5" aria-hidden />
                           </button>
@@ -343,14 +372,14 @@ export function CartPanel({
       </div>
 
       {lines.length > 0 ? (
-        <div className="border-t border-border px-5 py-4">
+        <div className="border-t border-border bg-surface/70 px-5 py-4 backdrop-blur">
           {toFreeDelivery > 0 ? (
-            <p className="flex items-center gap-1.5 pb-3 text-[12px] text-muted-foreground">
-              <Bike className="size-3.5 text-accent" aria-hidden />
+            <p className="flex items-center gap-1.5 pb-3 text-[12px] text-foreground-muted">
+              <Bike className="size-3.5 text-primary" aria-hidden />
               Add {formatPrice(toFreeDelivery)} more for free delivery
             </p>
           ) : (
-            <p className="flex items-center gap-1.5 pb-3 text-[12px] font-semibold text-accent">
+            <p className="flex items-center gap-1.5 pb-3 text-[12px] font-semibold text-primary">
               <Bike className="size-3.5" aria-hidden />
               You unlocked free delivery
             </p>
@@ -362,13 +391,13 @@ export function CartPanel({
               <dd className="tabular-nums">{formatPrice(subtotal)}</dd>
             </div>
           </dl>
-          <p className="pt-1 text-[12px] text-muted-foreground">
+          <p className="pt-1 text-[12px] text-foreground-muted">
             Delivery fee &amp; total are confirmed in your order preview.
           </p>
 
-          <p className="flex items-start gap-1.5 pt-3 text-[11.5px] leading-relaxed text-muted-foreground">
+          <p className="flex items-start gap-1.5 pt-3 text-[11.5px] leading-relaxed text-foreground-muted">
             <MapPin
-              className="mt-0.5 size-3 shrink-0 text-accent"
+              className="mt-0.5 size-3 shrink-0 text-primary"
               aria-hidden
             />
             <span className="line-clamp-1">{app.user.address}</span>
@@ -376,12 +405,12 @@ export function CartPanel({
 
           <Button
             size="lg"
-            className="mt-3.5 w-full rounded-full bg-forest font-bold text-white shadow-[0_8px_24px_rgba(47,74,58,0.25)] hover:bg-accent-dark"
+            className="mt-3.5 w-full rounded-full bg-gradient-to-r from-primary to-primary-hover font-bold text-primary-foreground shadow-lift transition hover:from-primary-hover hover:to-primary"
             onClick={onPreviewOrder}
           >
             Preview Order · {formatPrice(subtotal)}
           </Button>
-          <p className="pt-2.5 text-center text-[11px] text-muted-foreground/80">
+          <p className="pt-2.5 text-center text-[11px] text-foreground-muted">
             Nothing is charged until you approve the preview
           </p>
         </div>

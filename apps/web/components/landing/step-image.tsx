@@ -36,7 +36,7 @@ export function StepImage({ src, alt }: StepImageProps) {
 
   if (failed) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-stone-soft text-forest/35">
+      <div className="flex h-full w-full items-center justify-center bg-border text-foreground/35">
         <UtensilsCrossed className="size-10" aria-hidden />
       </div>
     );

@@ -21,11 +21,11 @@ export function LandingPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-dvh bg-white font-sans text-neutral-950">
+      <div className="min-h-dvh bg-surface font-sans text-foreground">
         <motion.div
           aria-hidden
           style={{ scaleX: progressScaleX }}
-          className="fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-[#0091FF]"
+          className="fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-accent"
         />
         <Navbar />
         <main>

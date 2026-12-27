@@ -3,6 +3,7 @@ import type * as checkoutService from "../checkout/checkout.service";
 import type * as menuService from "../menu/menu.service";
 import type * as orderService from "../orders/order.service";
 import type * as restaurantService from "../restaurants/restaurant.service";
+import type * as userService from "../users/user.service";
 
 /**
  * Request-scoped authenticated context for MCP tool execution.
@@ -29,6 +30,7 @@ export interface McpServices {
   cart: typeof cartService;
   checkout: typeof checkoutService;
   orders: typeof orderService;
+  users: typeof userService;
 }
 
 declare global {

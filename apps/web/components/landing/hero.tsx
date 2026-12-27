@@ -33,7 +33,7 @@ function makeFramePixels(seed: number, count: number): PixelBlock[] {
     if (edgeDist > threshold) continue;
 
     const color =
-      PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "#0091FF";
+      PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "var(--color-pixel-1)";
     blocks.push({
       left: `${x}%`,
       top: `${y}%`,
@@ -60,7 +60,7 @@ function makeSpeckles(seed: number, count: number): PixelBlock[] {
     if (edgeDist > 30) continue;
 
     const color =
-      PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "#7CC4FF";
+      PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "var(--color-pixel-3)";
     blocks.push({
       left: `${x}%`,
       top: `${y}%`,
@@ -85,7 +85,7 @@ const CHIP_CELLS: string[] = (() => {
   const rand = mulberry32(7);
   return Array.from({ length: 12 }, () => {
     if (rand() > 0.88) return "transparent";
-    return PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "#0091FF";
+    return PIXEL_COLORS[Math.floor(rand() * PIXEL_COLORS.length)] ?? "var(--color-pixel-1)";
   });
 })();
 
@@ -192,7 +192,7 @@ export function Hero() {
     <section
       id="top"
       ref={sectionRef}
-      className="relative bg-white text-neutral-950"
+      className="relative bg-surface text-foreground"
     >
       <div className="relative flex min-h-svh items-center justify-center overflow-hidden px-5 py-32">
         <div ref={frameRef} aria-hidden className="absolute inset-0 opacity-75">
@@ -209,12 +209,12 @@ export function Hero() {
 
         <div
           aria-hidden
-          className="absolute right-0 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center gap-2 bg-white px-2.5 py-3 xl:flex"
+          className="absolute right-0 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center gap-2 bg-surface px-2.5 py-3 xl:flex"
         >
-          <span className="text-[14px] font-bold leading-none text-neutral-950">
+          <span className="text-[14px] font-bold leading-none text-foreground">
             TG
           </span>
-          <span className="text-[11px] font-semibold tracking-[0.18em] text-neutral-900 [writing-mode:vertical-rl]">
+          <span className="text-[11px] font-semibold tracking-[0.18em] text-foreground [writing-mode:vertical-rl]">
             Food, by conversation
           </span>
         </div>
@@ -263,7 +263,7 @@ export function Hero() {
         <a
           href="#discover"
           aria-label="Scroll to discover"
-          className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-1 text-[11px] font-medium uppercase tracking-[0.18em] text-neutral-400 transition hover:text-neutral-950 md:flex"
+          className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-1 text-[11px] font-medium uppercase tracking-[0.18em] text-foreground-faint transition hover:text-foreground md:flex"
         >
           Scroll
           <ChevronDown className="size-4 animate-bounce" aria-hidden />

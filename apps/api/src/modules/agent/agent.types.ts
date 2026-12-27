@@ -145,6 +145,16 @@ export interface RecommendedDishFacts {
   price: number;
 }
 
+/** Structured clarification awaiting the user's next reply. The
+ * plain `pendingClarification` string stays the question text (all
+ * existing template/fallback paths read it); this detail carries
+ * the missing field and quick-reply options across turns. */
+export interface PendingClarificationFacts {
+  question: string;
+  missingField?: string;
+  options?: string[];
+}
+
 export interface ToolTraceEntry {
   tool: string;
   ok: boolean;
@@ -161,11 +171,72 @@ export const approvalDecisionSchema = z.object({
   highValueConfirmed: z.boolean().optional(),
 });
 
+/** One executed (or blocked) tool call inside a tool loop. */
+export interface ToolCallRecord {
+  name: string;
+  args: Record<string, unknown>;
+  ok: boolean;
+  durationMs: number;
+  /** Structured tool result (after any node-side transform). */
+  result?: unknown;
+  error?: string;
+}
+
+/**
+ * Backend guard hooks around loop execution. The LLM proposes tool
+ * calls; these hooks let deterministic backend policy (known-id
+ * checks, allergen filtering, event emission, preview stop) vet,
+ * transform and observe every call without the LLM knowing.
+ */
+export interface ToolLoopHooks {
+  onToolStart?: (name: string, args: Record<string, unknown>) => void;
+  /** Return an error message to block the call (fed back to the LLM
+   * as the tool result so it can correct its arguments). */
+  validateCall?: (
+    name: string,
+    args: Record<string, unknown>,
+  ) => string | null;
+  /** Rewrite a successful structured result before the LLM sees it
+   * (e.g. allergen filtering) and before it is recorded as a fact. */
+  transformResult?: (
+    name: string,
+    args: Record<string, unknown>,
+    result: unknown,
+  ) => { content: string; result: unknown };
+  /** Observe a finished call; return true to stop the loop (used
+   * after a successful checkout preview hands off to approval). */
+  onToolResult?: (record: ToolCallRecord) => boolean;
+}
+
+export interface ToolLoopInput {
+  systemPrompt: string;
+  /** Full conversation visible to the model, oldest first. */
+  messages: { role: "user" | "assistant"; text: string }[];
+  /** Discovered MCP tools by canonical name. The implementation
+   * excludes approval-gated tools (place_order) even if present. */
+  tools: Map<string, DynamicStructuredTool>;
+  maxSteps: number;
+  signal?: AbortSignal;
+}
+
+export interface ToolLoopResult {
+  /** Final assistant text, or null when the loop stopped on a tool
+   * outcome (preview) or ran out of steps. */
+  text: string | null;
+  calls: ToolCallRecord[];
+  stoppedEarly: boolean;
+}
+
 /**
  * Narrow LLM surface used by the graph. The production implementation
  * wraps ChatGoogleGenerativeAI (agent.module.ts); tests inject a
  * stub. Returning null means "fall back to the deterministic
  * heuristic extractor / template response".
+ *
+ * `runToolLoop` is optional: when implemented, the graph routes to
+ * the generic MCP tool loop (the LLM discovers tools and decides
+ * calls step by step); when absent (no API key / stubs), the
+ * deterministic intent executor runs instead.
  */
 export interface AgentLlm {
   readonly modelName: string | null;
@@ -176,6 +247,10 @@ export interface AgentLlm {
   }): Promise<IntentExtraction | null>;
   generateResponse(input: { factsJson: string }): Promise<string | null>;
   getLastUsage(): { inputTokens: number; outputTokens: number } | null;
+  runToolLoop?(
+    input: ToolLoopInput,
+    hooks?: ToolLoopHooks,
+  ): Promise<ToolLoopResult | null>;
 }
 
 /** Per-invocation runtime deps passed via LangGraph configurable. */

@@ -35,7 +35,7 @@ Tell Genie what you want to eat, in your own words. It searches live menus, chec
 
 **Conversational agent**
 
-- Understanding-first LangGraph pipeline: a deterministic context loader, one structured LLM understanding call, a deterministic policy node, tool execution, result validation, then the reply.
+- Dual-path LangGraph pipeline sharing a deterministic context loader: when an LLM with a tool loop is configured, an `agent_loop` node drives the discovered MCP tools step by step (max 6 rounds, backend guard hooks vet every call, previews hand off to approval); otherwise the understanding-first fallback runs — one structured LLM understanding call, a deterministic policy node, tool execution, result validation, then the reply. Both paths converge on validation and the streamed response, and neither can place an order without approval.
 - Replies stream word by word over SSE, with dish cards appearing as soon as search results arrive.
 - Readable tool trace in the chat: live step label, per-step outcome detail (for example "6 items" or a total) and durations, progress while running.
 - Follow-ups resolved from conversation state instead of guesswork: "add the second one", "make it two", "show cheaper ones" (priced below the cheapest shown dish), "show more" (already-shown dishes excluded), "something like what I ordered yesterday".
@@ -58,7 +58,7 @@ Tell Genie what you want to eat, in your own words. It searches live menus, chec
 - Chat with structured recommendation cards, cart panel, approval card and retryable errors.
 - Orders page with a live status stepper (Placed to Delivered), status timeline fetched from the backend, cancel with reason, and reorder.
 - Settings for profile, delivery address, diet, allergens, usual budget, spice preference and notification preference.
-- One shared ivory and forest theme across landing, chat, orders and settings.
+- Premium redesigned app shell: a clean full-height three-column layout (warm zinc-50 sidebar and cart panels around a white chat column, hairline borders instead of floating cards and heavy shadows), burnt-orange primary actions, relaxed high-contrast chat typography, and serif display headings. The landing page keeps the original editorial ivory/forest artwork.
 
 ## How ordering works
 
@@ -108,22 +108,25 @@ stateDiagram-v2
 
 ## Agent design
 
-The graph lives in `apps/api/src/modules/agent/` and runs per chat turn:
+The graph lives in `apps/api/src/modules/agent/` and runs per chat turn. `load_context` is shared; then the graph takes exactly one of two paths depending on the configured LLM, and both converge on `validate_results` → `response`:
 
 | Node                                                      | Type                            | Job                                                                                                                                                                                                                                                                   |
 | --------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `load_context`                                            | Deterministic                   | Loads profile (diet, allergens, city, location), usual-from-past-orders, from the authenticated user only. Failures become a policy error, never a guess.                                                                                                             |
-| `understand_request`                                      | LLM (structured, Zod-validated) | One call that interprets the complete message: goal, intent, entities, constraints, reference resolution from conversation facts. Never executes anything. Heuristic fallback with the same schema when no key is configured or the call fails or times out (4s cap). |
-| `validate_context`                                        | Deterministic policy            | Merges profile allergens with request constraints (union, never override), canonicalises city, applies budget caps, drops hallucinated dish ids, decides clarification.                                                                                               |
-| `tool_execution` / `checkout_preview` / `order_placement` | Deterministic                   | Calls MCP tools with real database ids. Discovery, cart, tracking, cancellation, preference updates, usual re-add. Menu fetches run in parallel windows.                                                                                                              |
+| `load_context`                                            | Deterministic                   | Loads profile (diet, allergens, city, location), usual-from-past-orders, from the authenticated user only. Failures become a policy error, never a guess. Routes to `agent_loop` when the LLM can drive a tool loop, otherwise to `understand_request`.               |
+| `agent_loop`                                              | LLM tool loop (guarded)         | The LLM discovers and calls MCP tools step by step (max 6 rounds; independent calls batched, several `get_menu` calls in parallel). Backend guard hooks vet every call: only tool-returned ids count, diet/allergen filters come from loaded facts, and `place_order` is never bound. A preview result hands off to `approval` instead of concluding. |
+| `understand_request`                                      | LLM (structured, Zod-validated) | Fallback path only. One call that interprets the complete message: goal, intent, entities, constraints, reference resolution from conversation facts. Never executes anything. Heuristic fallback with the same schema when no key is configured or the call fails or times out (4s cap). |
+| `validate_context`                                        | Deterministic policy            | Fallback path only. Merges profile allergens with request constraints (union, never override), canonicalises city, applies budget caps, drops hallucinated dish ids, decides clarification.                                                                                               |
+| `tool_execution` / `checkout_preview` / `order_placement` | Deterministic                   | Fallback path (and shared checkout/placement). Calls MCP tools with real database ids. Discovery, cart, tracking, cancellation, preference updates, usual re-add. Menu fetches run in parallel windows.                                                                                                              |
 | `validate_results`                                        | Deterministic                   | Verifies outcomes before replying: recommendations exist and respect price caps, cart/order results are real, errors carry a specific message. Unverifiable success is downgraded to an error.                                                                        |
 | `response`                                                | Template, plus conditional LLM  | Deterministic wording from backend facts, streamed word by word. A second LLM call runs only for recommendation outcomes where natural phrasing adds value, with the template as fallback.                                                                            |
 
 Checkout preview pauses the graph on an approval interrupt. Only an authenticated `POST /api/agent/approve` with the exact expected total resumes it into deterministic placement. Chat runs over SSE at `POST /api/agent/chat`; events are `message_start`, `status`, `tool_start`, `tool_result` (with duration and outcome detail), `recommendations`, `checkout_preview`, `approval_required`, `message_delta` and `message_complete`. Conversation state is checkpointed per thread in PostgreSQL, so threads survive API restarts.
 
+In the web UI, settled assistant text is rendered presentation-only (`apps/web/lib/chat-display.ts`): raw UUIDs become short order ids (for example `#58417A`), Confirmation IDs are never shown, ISO timestamps become local times or relative expiries ("Expires in 9 mins"), order-placed replies render as compact receipt cards with a status pill and a Track Order link, and order previews render as itemised receipts. This never changes SSE events, APIs or auth.
+
 ## MCP tools
 
-The MCP server (`apps/api/src/modules/mcp/`) exposes eight authenticated tools over Streamable HTTP. Every call runs with the signed-in user's bearer token, so data isolation matches the REST API.
+The MCP server (`apps/api/src/modules/mcp/`) exposes ten authenticated tools over Streamable HTTP. Every call runs with the signed-in user's bearer token, so data isolation matches the REST API.
 
 | Tool                 | Purpose                                                               |
 | -------------------- | --------------------------------------------------------------------- |
@@ -135,6 +138,8 @@ The MCP server (`apps/api/src/modules/mcp/`) exposes eight authenticated tools o
 | `place_order`        | Place an approved order. Never exposed to the LLM; approval node only |
 | `track_order`        | Get live order status and history                                     |
 | `cancel_order`       | Cancel an eligible order, with an optional reason                     |
+| `list_orders`        | List the user's past orders (newest first) with dish ids, so clients can resolve tracking, cancellation or "my usual" from real order ids |
+| `update_preferences` | Save lasting preferences (diet, city, budget, allergens to avoid merged in, spice); per-request constraints stay in the conversation |
 
 ## Safety rules
 
@@ -229,7 +234,7 @@ pnpm --filter web test      # frontend unit tests (SSE parser, recommendations, 
 pnpm --filter api run eval  # 40-intent deterministic evaluation runner against a running server
 ```
 
-Last full local run: API suite 175 passed and 1 skipped across 13 files (agent suite alone is 41 tests, covering discovery, multi-turn references, usual-order memory, approval security, prompt injection in seeded descriptions, and HTTP SSE). Web suite: 19 passed across 4 files. Lint and typecheck are clean in both apps, and both production builds pass.
+Last full local run: API suite 179 passed and 1 skipped across 13 files (covering discovery, the LLM tool loop and its guard hooks, multi-turn references, usual-order memory, approval security, prompt injection in seeded descriptions, and HTTP SSE). Web suite: 19 passed across 4 files. Lint and typecheck are clean in both apps, and both production builds pass.
 
 The deterministic evaluation runner (`apps/api/src/modules/evaluation/`) executes 40 intents against the real backend and MCP server with a fixed executor policy (no LLM), then writes JSON and Markdown reports to `apps/api/src/modules/evaluation/results/`. A separate agent-level evaluation lives in `apps/api/src/modules/agent/agent-evaluation.ts` with recorded reports in `apps/api/src/modules/agent/evaluation-results/`. The first recorded deterministic run passed 17 of 40 intents with zero diet or allergen violations; several failures trace to documented dataset constraints rather than runtime errors. Details and per-intent results are in `apps/api/src/modules/evaluation/README.md`.
 
@@ -244,12 +249,12 @@ twiggy-genie/
 │   │   ├── app/        # Routes: /, /chat, /orders, /settings, /login, /signup
 │   │   ├── components/ # landing, chat, cards, layout, views, auth, ui
 │   │   ├── hooks/      # use-chat (SSE consumption, threads, approval)
-│   │   └── lib/        # API clients, SSE parser, store, types, utils
+│   │   └── lib/        # API clients, SSE parser, chat-display receipt formatting, store, types, utils
 │   └── api/            # Express API: commerce, MCP server, agent
 │       ├── prisma/     # Schema, migrations, seed (120 restaurants, 3,000 dishes)
 │       ├── src/modules/
-│       │   ├── agent/  # LangGraph agent: context, understanding, policy, execution, response
-│       │   ├── mcp/    # MCP server and its eight tools
+│       │   ├── agent/  # LangGraph agent: context, agent tool loop, understanding fallback, policy, execution, response
+│       │   ├── mcp/    # MCP server and its ten tools
 │       │   ├── evaluation/   # 40-intent deterministic evaluation runner
 │       │   ├── auth/ users/ restaurants/ menu/ cart/ checkout/ orders/
 │       │   └── evaluation backend services per domain
@@ -267,7 +272,7 @@ twiggy-genie/
 
 ## Roadmap
 
-Done: monorepo, Prisma schema and migrations, seeded catalogue, auth and profiles, commerce API, MCP server with all eight tools, Genie agent with streaming replies and tool trace, multi-turn context and preference memory, approval-gated checkout, orders with live tracking, evaluation suite.
+Done: monorepo, Prisma schema and migrations, seeded catalogue, auth and profiles, commerce API, MCP server with all ten tools, Genie agent (LLM tool loop with understanding fallback) with streaming replies and tool trace, multi-turn context and preference memory, approval-gated checkout, orders with live tracking, premium web redesign with receipt-card chat rendering, evaluation suite.
 
 Next:
 

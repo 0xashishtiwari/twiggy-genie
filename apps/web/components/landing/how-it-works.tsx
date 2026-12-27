@@ -39,14 +39,14 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section id="how" className="bg-white py-24 text-neutral-950 sm:py-32">
+    <section id="how" className="bg-surface py-24 text-foreground sm:py-32">
       <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-6 pb-14">
             <h2 className="font-serif text-5xl italic leading-[1.02] tracking-[-0.01em] sm:text-6xl">
               Say it. Genie finds it.
             </h2>
-            <p className="max-w-[360px] text-[16px] leading-relaxed text-neutral-600">
+            <p className="max-w-[360px] text-[16px] leading-relaxed text-muted-foreground">
               One sentence in, a checked shortlist out. Your diet, allergens
               and budget get checked before anything reaches you.
             </p>
@@ -58,7 +58,7 @@ export function HowItWorks() {
             <Reveal key={step.index} delay={0.04}>
               <article
                 className={cn(
-                  "group grid items-center gap-8 border-t border-neutral-950/10 py-12 sm:py-14 lg:grid-cols-12 lg:gap-12",
+                  "group grid items-center gap-8 border-t border-primary/10 py-12 sm:py-14 lg:grid-cols-12 lg:gap-12",
                   i === STEPS.length - 1 && "border-b",
                 )}
               >
@@ -66,13 +66,13 @@ export function HowItWorks() {
                   className={cn("lg:col-span-5", i % 2 === 1 && "lg:order-2")}
                 >
                   <div className="flex items-center justify-between gap-4">
-                    <p className="font-mono text-[13px] tracking-[0.2em] text-neutral-400">
+                    <p className="font-mono text-[13px] tracking-[0.2em] text-foreground-faint">
                       {step.index}
                     </p>
                     <Link
                       href="/chat"
                       aria-label={`Try step ${step.index}: ${step.title}`}
-                      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-white transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                     >
                       <ArrowUpRight className="size-5" />
                     </Link>
@@ -80,10 +80,10 @@ export function HowItWorks() {
                   <h3 className="pt-5 font-serif text-4xl italic leading-[1.05] sm:text-5xl">
                     {step.title}
                   </h3>
-                  <p className="max-w-[440px] pt-4 text-[16px] leading-relaxed text-neutral-600">
+                  <p className="max-w-[440px] pt-4 text-[16px] leading-relaxed text-muted-foreground">
                     {step.copy}
                   </p>
-                  <p className="mt-6 max-w-[440px] border-l-2 border-[#0091FF] pl-4 text-[15px] leading-relaxed text-neutral-700">
+                  <p className="mt-6 max-w-[440px] border-l-2 border-accent pl-4 text-[15px] leading-relaxed text-foreground-secondary">
                     {step.example}
                   </p>
                 </div>
@@ -91,7 +91,7 @@ export function HowItWorks() {
                 <div
                   className={cn("lg:col-span-7", i % 2 === 1 && "lg:order-1")}
                 >
-                  <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[28px] bg-neutral-200">
+                  <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[28px] bg-border">
                     <StepImage src={step.image} alt={step.alt} />
                   </div>
                 </div>

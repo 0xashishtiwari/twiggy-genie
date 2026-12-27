@@ -4,14 +4,17 @@ import * as checkoutService from "../checkout/checkout.service";
 import * as menuService from "../menu/menu.service";
 import * as orderService from "../orders/order.service";
 import * as restaurantService from "../restaurants/restaurant.service";
+import * as userService from "../users/user.service";
 import type { McpAuthContext, McpServices } from "./mcp.context";
 import { registerAddToCartTool } from "./tools/add-to-cart.tool";
 import { registerCancelOrderTool } from "./tools/cancel-order.tool";
 import { registerGetMenuTool } from "./tools/get-menu.tool";
+import { registerListOrdersTool } from "./tools/list-orders.tool";
 import { registerPlaceOrderTool } from "./tools/place-order.tool";
 import { registerPreviewOrderTool } from "./tools/preview-order.tool";
 import { registerSearchRestaurantsTool } from "./tools/search-restaurants.tool";
 import { registerTrackOrderTool } from "./tools/track-order.tool";
+import { registerUpdatePreferencesTool } from "./tools/update-preferences.tool";
 import { registerViewCartTool } from "./tools/view-cart.tool";
 
 /** Production wiring: the existing module services, unchanged. */
@@ -21,6 +24,7 @@ export const defaultServices: McpServices = {
   cart: cartService,
   checkout: checkoutService,
   orders: orderService,
+  users: userService,
 };
 
 /**
@@ -46,6 +50,8 @@ export function createMcpServer(
   registerPlaceOrderTool(server, context, deps);
   registerTrackOrderTool(server, context, deps);
   registerCancelOrderTool(server, context, deps);
+  registerListOrdersTool(server, context, deps);
+  registerUpdatePreferencesTool(server, context, deps);
 
   return server;
 }

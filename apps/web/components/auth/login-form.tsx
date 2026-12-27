@@ -44,7 +44,7 @@ export function LoginForm() {
   }, [auth.status, next, router]);
 
   if (auth.status === "loading" || auth.status === "authenticated") {
-    return <AuthLoadingScreen label={auth.status === "authenticated" ? "Taking you to Genie" : "Welcome back"} />;
+    return <AuthLoadingScreen />;
   }
 
   const onSubmit = handleSubmit(async (values) => {
@@ -63,7 +63,7 @@ export function LoginForm() {
         initial={reduceMotion ? undefined : { opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        className="font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] text-neutral-950"
+        className="font-serif text-5xl italic leading-[1.05] tracking-[-0.01em] text-foreground"
       >
         Welcome back.
       </motion.h1>
@@ -71,7 +71,7 @@ export function LoginForm() {
         initial={reduceMotion ? undefined : { opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-        className="pt-4 text-[16px] leading-relaxed text-neutral-600"
+        className="pt-4 text-[16px] leading-relaxed text-muted-foreground"
       >
         Log in to order food by chat.
       </motion.p>
@@ -111,7 +111,7 @@ export function LoginForm() {
             initial={reduceMotion ? undefined : { opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-6 rounded-2xl bg-[#fdf0ef] px-4 py-3 text-[13.5px] leading-relaxed text-[#b3261e]"
+            className="mt-6 rounded-2xl bg-destructive-soft px-4 py-3 text-[13.5px] leading-relaxed text-destructive"
           >
             {formError}
           </motion.p>
@@ -121,7 +121,7 @@ export function LoginForm() {
           type="submit"
           whileTap={reduceMotion ? undefined : { scale: 0.98 }}
           disabled={auth.isLoggingIn}
-          className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-neutral-950 text-[15px] font-medium text-white transition hover:bg-neutral-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+          className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-medium text-primary-foreground transition hover:bg-primary-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
         >
           {auth.isLoggingIn ? (
             <>
@@ -134,11 +134,11 @@ export function LoginForm() {
         </motion.button>
       </motion.form>
 
-      <p className="pt-7 text-center text-[14px] text-neutral-600">
+      <p className="pt-7 text-center text-[14px] text-muted-foreground">
         New to Twiggy Genie?{" "}
         <Link
           href="/signup"
-          className="font-medium text-neutral-950 underline decoration-neutral-300 underline-offset-4 transition hover:decoration-neutral-950"
+          className="font-medium text-foreground underline decoration-border-strong underline-offset-4 transition hover:decoration-primary"
         >
           Create an account
         </Link>

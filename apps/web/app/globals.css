@@ -9,29 +9,58 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #fafaf8;
+  /* Landing theme — the ONLY color source for the whole frontend.
+     Components use these tokens; raw hex lives here and nowhere else.
+     Monochrome neutrals from the landing page (white / #0a0a0a black)
+     plus the landing's blue accent and named status hues. */
+  --color-background: #ffffff;
   --color-surface: #ffffff;
-  --color-foreground: #252525;
-  --color-muted-foreground: #888780;
-  --color-accent: #2f4a3a;
-  --color-accent-dark: #26352b;
-  --color-accent-soft: #e8ede3;
-  --color-border: #ecebe7;
-  --color-muted: #f4f3f0;
-  --color-muted-dark: #e9e8e3;
+  --color-subtle: #fafafa;
+  --color-foreground: #0a0a0a;
+  --color-foreground-secondary: #404040;
+  --color-foreground-muted: #737373;
+  --color-foreground-faint: #a3a3a3;
+  --color-muted: #f5f5f5;
+  --color-muted-foreground: #525252;
+  --color-border: #e5e5e5;
+  --color-border-strong: #d4d4d4;
+  --color-primary: #0a0a0a;
+  --color-primary-hover: #262626;
+  --color-primary-foreground: #ffffff;
+  --color-accent: #0091ff;
+  --color-accent-dark: #0077dd;
+  --color-destructive: #b3261e;
+  --color-destructive-soft: #fdf0ef;
+  --color-success: #1a7a34;
+  --color-success-soft: #eaf5ec;
+  --color-warning: #b45a1b;
+  --color-warning-soft: #fdf6ec;
 
-  /* Landing page editorial palette */
-  --color-ivory: #f3f1e9;
-  --color-forest: #26352b;
-  --color-sage: #a5ad96;
-  --color-sage-dark: #6f7a5e;
-  --color-stone-soft: #dedccf;
+  /* Landing pixel-field blues (used via var() in inline styles) */
+  --color-pixel-1: #0091ff;
+  --color-pixel-2: #4db2ff;
+  --color-pixel-3: #7cc4ff;
+  --color-pixel-4: #a9d8ff;
+  --color-pixel-5: #d6eeff;
+  --color-pixel-6: #0077dd;
 
-  /* Chat palette: warm paper, deep leaf green, terracotta spice */
-  --color-cream: #fffdf7;
-  --color-chat-bg: #f4f1e9;
-  --color-spice: #c25e1e;
-  --color-spice-soft: #f9ecdf;
+  /* Deterministic dish/order artwork gradient stops (paired) */
+  --color-dish-1a: #22402e;
+  --color-dish-1b: #5b8c3e;
+  --color-dish-2a: #3a2410;
+  --color-dish-2b: #b45309;
+  --color-dish-3a: #2b1608;
+  --color-dish-3b: #9a3412;
+  --color-dish-4a: #0f2e33;
+  --color-dish-4b: #177e7a;
+  --color-dish-5a: #33150f;
+  --color-dish-5b: #b91c1c;
+  --color-dish-6a: #14261a;
+  --color-dish-6b: #3f7d34;
+  --color-dish-7a: #2c1e04;
+  --color-dish-7b: #a16207;
+  --color-dish-8a: #1d2333;
+  --color-dish-8b: #475569;
 
   --font-sans: var(--font-geist-sans), ui-sans-system, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -40,11 +69,11 @@
   --radius-card: 20px;
   --radius-panel: 24px;
 
-  --shadow-soft: 0 2px 20px rgba(38, 53, 43, 0.06);
-  --shadow-lift: 0 10px 36px rgba(38, 53, 43, 0.1);
-  --shadow-pop: 0 18px 52px rgba(38, 53, 43, 0.16);
+  --shadow-soft: 0 2px 20px rgb(0 0 0 / 0.06);
+  --shadow-lift: 0 10px 36px rgb(0 0 0 / 0.1);
+  --shadow-pop: 0 18px 52px rgb(0 0 0 / 0.16);
   --shadow-composer:
-    0 12px 40px rgba(38, 53, 43, 0.12), 0 2px 8px rgba(38, 53, 43, 0.06);
+    0 12px 40px rgb(0 0 0 / 0.12), 0 2px 8px rgb(0 0 0 / 0.06);
 
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
 
@@ -111,29 +140,20 @@ body {
   display: none;
 }
 
-/* Chat canvas: warm ivory paper with a faint sage glow at the top
-   and a subtle dot grid. Same editorial palette as the landing
-   page, used across chat, orders and settings. */
+/* Chat canvas: crisp white center column (the dashboard shell
+   paints the side columns with the subtle token). Kept as a class
+   so any remaining usages stay plain white instead of the old
+   muddy textured backdrop. */
 .chat-bg {
-  background-color: var(--color-chat-bg);
-  background-image:
-    radial-gradient(
-      ellipse 70% 340px at 50% -60px,
-      rgba(165, 173, 150, 0.3),
-      transparent 70%
-    ),
-    radial-gradient(circle, rgba(38, 53, 43, 0.07) 1px, transparent 1px);
-  background-size:
-    auto,
-    26px 26px;
+  background-color: var(--color-background);
 }
 
 /* Fallback texture for artwork areas without a real image. */
 .card-texture {
-  background-color: var(--color-accent-soft);
+  background-color: var(--color-muted);
   background-image: radial-gradient(
     circle,
-    rgba(47, 74, 58, 0.13) 1px,
+    rgb(0 0 0 / 0.07) 1px,
     transparent 1px
   );
   background-size: 18px 18px;

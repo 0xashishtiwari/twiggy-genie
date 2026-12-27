@@ -1,20 +1,20 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { GenieLogo } from "@/components/ui/genie-logo";
 
 export function Footer() {
   return (
-    <footer className="border-t border-neutral-950/10 bg-white">
+    <footer className="border-t border-primary/10 bg-surface">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center gap-8 px-5 py-14 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-full bg-neutral-950 text-white">
-            <Sparkles className="size-4" aria-hidden />
+          <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <GenieLogo className="size-4" />
           </span>
-          <span className="font-serif text-3xl italic tracking-tight text-neutral-950">
+          <span className="font-serif text-3xl italic tracking-tight text-foreground">
             Twiggy Genie
           </span>
         </Link>
 
-        <p className="-mt-3 max-w-[420px] text-center text-[13px] leading-relaxed text-neutral-500">
+        <p className="-mt-3 max-w-[420px] text-center text-[13px] leading-relaxed text-foreground-muted">
           Food ordering by chat, with your diet and allergens checked on
           every order.
         </p>
@@ -25,31 +25,31 @@ export function Footer() {
         >
           <Link
             href="#how"
-            className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950"
+            className="text-[13.5px] text-muted-foreground transition hover:text-foreground"
           >
             How it works
           </Link>
           <Link
             href="#discover"
-            className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950"
+            className="text-[13.5px] text-muted-foreground transition hover:text-foreground"
           >
             Discover
           </Link>
           <Link
             href="#about"
-            className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950"
+            className="text-[13.5px] text-muted-foreground transition hover:text-foreground"
           >
             About
           </Link>
           <Link
             href="/chat"
-            className="text-[13.5px] text-neutral-600 transition hover:text-neutral-950"
+            className="text-[13.5px] text-muted-foreground transition hover:text-foreground"
           >
             Open Genie
           </Link>
         </nav>
 
-        <p className="text-center text-[12.5px] text-neutral-500">
+        <p className="text-center text-[12.5px] text-foreground-muted">
           © {new Date().getFullYear()} Twiggy Genie · Bengaluru
         </p>
       </div>
