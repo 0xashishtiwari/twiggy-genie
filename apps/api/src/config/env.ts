@@ -17,7 +17,14 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
-  WEB_URL: z.string().url().default("http://localhost:3000"),
+  // CORS compares against the browser Origin (scheme://host[:port]),
+  // so normalize away any trailing slash/path in the configured URL.
+  WEB_URL: z
+    .string()
+    .trim()
+    .url()
+    .transform((value) => new URL(value).origin)
+    .default("http://localhost:3000"),
   JWT_EXPIRES_IN: z.string().min(1).default("15m"),
   EVAL_TOKEN_EXPIRES_DAYS: z.coerce.number().int().positive().default(7),
   // Genie agent: Gemini is optional (the agent falls back to a
